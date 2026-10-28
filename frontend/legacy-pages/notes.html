@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Dancing+Script:wght@400..700&family=Roboto+Mono:ital,wght@0,100..700;1,100..700&display=swap"
+        rel="stylesheet">
+    <title>Student Notes Portal - Notes</title>
+    <link rel="stylesheet" href="home.css">
+    <link rel="stylesheet" href="theme.css">
+</head>
+
+<body>
+    <nav>
+        <div class="navbar">
+            <div class="navbar-logo">🎓 CAMPUS NOTES</div>
+            <div class="navbar-contents">
+                <div class="home-page"><a href="home.html">Home</a></div>
+                <div class="notes-page"><a href="notes.html">Notes</a></div>
+                <div class="contact-page"><a href="contact.html">Contact</a></div>
+                <div class="about-page"><a href="about.html">About</a></div>
+                <button class="logout-btn" type="button" hidden>Logout</button>
+            </div>
+        </div>
+    </nav>
+
+    <section class="note-section">
+        <div class="notes-title">SUBJECT WISE MODULES</div>
+        <div class="subject-in-orders">
+            <span class="box"><a href="subject1.html">Multivariate Calculas,Statistics And Numerical
+                    Methods</a></span>
+            <span class="box"><a href="subject2.html">Smart Materials For Emerging Technology </a></span>
+            <span class="box"><a href="subject3.html">Introduction To AI And Applications</a></span>
+            <span class="box"><a href="subject4.html">Introduction To Electrical Engineering</a></span>
+            <span class="box"><a href="subject5.html">Python Programming</a></span>
+            <span class="box"><a href="subject6.html">Communication Skills</a></span>
+            <span class="box"><a href="subject7.html">Indian Constitution And Engineering Ethics</a></span>
+        </div>
+    </section>
+
+    <footer>@ 2026 Student Notes Portal | Engineering study Resources</footer>
+
+    <script>
+        const logoutButton = document.querySelector(".logout-btn");
+
+        fetch("/check-admin", { credentials: "include" })
+            .then(res => res.json())
+            .then(data => {
+                if (data.isAdmin !== true) return;
+
+                logoutButton.hidden = false;
+                logoutButton.addEventListener("click", async () => {
+                    await fetch("/logout", { method: "POST", credentials: "include" });
+                    window.location.href = "home.html";
+                });
+            })
+            .catch(err => console.error("Error checking admin session:", err));
+    </script>
+    <script src="theme.js"></script>
+
+</body>
+
+</html>

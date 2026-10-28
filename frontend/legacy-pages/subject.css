@@ -1,0 +1,350 @@
+* {
+    box-sizing: border-box;
+}
+
+html, body {
+    margin: 0;
+    min-height: 100%;
+}
+
+body {
+    font-family: Arial, sans-serif;
+    background: linear-gradient(180deg, #edf3ff 0%, #e8eefb 100%);
+    color: #111827;
+    overflow-x: hidden;
+}
+
+html, body {
+    width: 100%;
+    min-height: 100%;
+    margin: 0;
+    max-width: 100%;
+}
+
+.file-container input {
+    width: 100%;
+    max-width: 420px;
+    padding: 10px 12px;
+    margin: 5px 0;
+    border: 1px solid #90caf9;
+    border-radius: 10px;
+    background-color: #ffffff;
+    font-size: 0.98rem;
+}
+
+.notes-subject1 {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 22px;
+    min-height: calc(100vh - 120px);
+    width: 100%;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: clamp(30px, 7vw, 80px) 18px 60px;
+    background: transparent;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 1200px) {
+    .notes-subject1 {
+        padding-left: 16px;
+        padding-right: 16px;
+    }
+
+    .notes-gallery {
+        max-width: 100%;
+        padding: 18px;
+    }
+}
+
+@media (max-width: 900px) {
+    .notes-subject1 {
+        width: 100%;
+        max-width: 100%;
+        padding-left: 14px;
+        padding-right: 14px;
+    }
+
+    .notes-card {
+        width: min(100%, 480px);
+    }
+
+    .notes-gallery {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        padding: 18px 16px;
+    }
+}
+
+.notes-card-form {
+    width: 100%;
+    display: flex;
+    justify-content: center;
+    max-width: 520px;
+}
+
+.add-btn {
+    width: 100%;
+    padding: 12px 20px;
+    background: linear-gradient(135deg, #2196f3, #673ab7);
+    color: white;
+    border: none;
+    border-radius: 10px;
+    font-size: 1rem;
+    cursor: pointer;
+    margin-top: 10px;
+    transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.add-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 18px rgba(58, 70, 180, 0.25);
+}
+
+.file-container {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: 100%;
+    max-width: 500px;
+}
+
+.file-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+}
+
+.remove-btn {
+    background: #ef5350;
+    color: white;
+    border: none;
+    padding: 8px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: 600;
+}
+
+.remove-btn:hover {
+    background: darkred;
+}
+
+button[type="submit"] {
+    margin-top: 10px;
+    padding: 11px 20px;
+    width: auto;
+    min-width: 120px;
+    background: linear-gradient(135deg, #3f51b5, #2d3da8);
+    color: white;
+    align-self: center;
+    border: none;
+    border-radius: 10px;
+    cursor: pointer;
+    font-weight: 600;
+}
+
+#file-list {
+    width: 100%;
+    max-width: 1100px;
+}
+
+#file-list a {
+    text-decoration: none;
+    color: #3f51b5;
+    font-weight: 500;
+}
+
+.notes-card {
+    background: rgba(255, 255, 255, 0.9);
+    padding: 26px 22px;
+    border-radius: 18px;
+    box-shadow: 0 18px 40px rgba(15, 23, 42, 0.08);
+    width: min(100%, 520px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    border: 1px solid rgba(77, 97, 196, 0.12);
+}
+
+.note-title {
+    text-align: center;
+    margin: 0;
+    font-size: clamp(2rem, 4vw, 3rem);
+    color: #1f2937;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    font-family: 'Gill Sans', 'Gill Sans MT', Calibri, 'Trebuchet MS', sans-serif;
+}
+
+.notes-gallery {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 22px;
+    margin-top: 6px;
+    width: 100%;
+    max-width: 1100px;
+    align-items: stretch;
+    border: 1px solid rgba(31, 91, 194, 0.2);
+    border-radius: 18px;
+    justify-content: center;
+    padding: clamp(20px, 4vw, 40px);
+    min-height: 220px;
+    background: rgba(255, 255, 255, 0.88);
+    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.04);
+    min-width: 0;
+}
+
+.note-box {
+    display: flex;
+    width: 100%;
+    min-height: 150px;
+    padding: 25px 20px;
+    justify-content: center;
+    text-align: center;
+    align-items: center;
+    border: 1px solid rgba(31, 39, 55, 0.15);
+    margin: 0;
+    border-radius: 16px;
+    font-size: 1rem;
+    background: linear-gradient(135deg, #1e3a8a, #312e81);
+    color: white;
+    transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.note-box:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 12px 22px rgba(30, 58, 138, 0.18);
+}
+
+.delete-btn {
+    margin-left: 12px;
+    padding: 7px 10px;
+    background: linear-gradient(135deg, #ff4d4d, #d53030);
+    color: white;
+    border: none;
+    border-radius: 8px;
+    font-size: 0.8rem;
+    cursor: pointer;
+    transition: transform 0.2s ease, opacity 0.2s ease;
+}
+
+.delete-btn:hover {
+    transform: scale(1.04);
+}
+
+.delete-btn:active {
+    transform: scale(0.97);
+}
+
+.file-item {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    background: transparent;
+}
+
+.file-item a {
+    color: white;
+}
+
+.file-item a:hover {
+    color: #dfe9ff;
+}
+
+@media (max-width: 640px) {
+    .notes-subject1 {
+        gap: 18px;
+    }
+
+    .notes-gallery {
+        grid-template-columns: 1fr;
+        padding: 16px;
+    }
+
+    .notes-card {
+        padding: 18px 16px;
+    }
+
+    .file-row {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .remove-btn {
+        width: 100%;
+    }
+}
+
+@media (max-width: 480px) {
+    .notes-card {
+        padding: 18px 16px;
+    }
+
+    .add-btn,
+    button[type="submit"] {
+        width: 100%;
+    }
+
+    .delete-btn {
+        margin-left: 0;
+        width: 100%;
+    }
+
+    .file-item {
+        flex-direction: column;
+    }
+
+    .note-box {
+        min-height: 120px;
+    }
+}
+
+@media (max-width: 900px) {
+    .notes-subject1 {
+        width: 100%;
+        max-width: 100%;
+        padding-left: 14px;
+        padding-right: 14px;
+    }
+
+    .notes-card,
+    .file-container,
+    .notes-card-form,
+    #file-list,
+    .notes-gallery {
+        max-width: 100%;
+    }
+
+    .notes-gallery {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        padding: 18px 16px;
+    }
+}
+
+@media (max-width: 640px) {
+    .notes-gallery {
+        grid-template-columns: 1fr;
+        padding: 16px;
+    }
+
+    .file-row {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .remove-btn,
+    .add-btn,
+    button[type="submit"] {
+        width: 100%;
+    }
+
+    .delete-btn {
+        margin-left: 0;
+        width: 100%;
+    }
+}
