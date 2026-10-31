@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { api } from "./api";
@@ -8,26 +9,83 @@ import { HomePage } from "./pages/HomePage";
 import { LoginPage } from "./pages/LoginPage";
 import { NotesPage } from "./pages/NotesPage";
 import { SubjectPage } from "./pages/SubjectPage";
+import { StudentDashboard } from "./pages/StudentDashboard";
+import { AdminDashboard } from "./pages/AdminDashboard";
+import { TeacherDashboard } from "./pages/TeacherDashboard";
+import { TeachersPage } from "./pages/TeachersPage";
 
 const App = () => {
   const [user, setUser] = useState(null);
+  const [sessionLoading, setSessionLoading] = useState(true);
 
   useEffect(() => {
     api.restoreSession()
       .then((response) => setUser(response.data.user))
-      .catch(() => setUser(null));
+      .catch(() => setUser(null))
+      .finally(() => setSessionLoading(false));
   }, []);
+
+  if (sessionLoading) {
+    return <div className="app-loading">Loading Campus Notes...</div>;
+  }
 
   return (
     <Layout user={user} setUser={setUser}>
       <Routes>
         <Route path="/" element={<HomePage />} />
+
+        <Route
+          path="/student-dashboard"
+          element={
+            user?.role === "student"
+              ? <StudentDashboard user={user} />
+              : <Navigate to="/login" replace />
+          }
+        />
+        <Route
+          path="/teacher-dashboard"
+          element={
+            user?.role === "teacher"
+              ? <TeacherDashboard user={user} />
+              : <Navigate to="/login" replace />
+          }
+        />
+        <Route
+          path="/admin-dashboard"
+          element={
+            ["admin", "superadmin"].includes(user?.role)
+            ? <AdminDashboard user={user} />
+           : <Navigate to="/login" replace />
+         }
+        />
+        <Route
+          path="/teacher-management"
+          element={
+            ["admin", "superadmin"].includes(user?.role)
+              ? <TeachersPage />
+              : <Navigate to="/login" replace />
+          }
+        />
+
         <Route path="/notes" element={<NotesPage />} />
         <Route path="/about" element={<AboutPage />} />
         <Route path="/contact" element={<ContactPage />} />
-        <Route path="/login" element={<LoginPage onLogin={setUser} initialMode="student" />} />
-        <Route path="/admin" element={<LoginPage onLogin={setUser} initialMode="admin" />} />
-        <Route path="/subjects/:subjectId" element={<SubjectPage isAdmin={user?.role === "admin"} />} />
+
+        <Route
+          path="/login"
+          element={<LoginPage onLogin={setUser} initialMode="student" />}
+        />
+
+        <Route
+          path="/admin"
+          element={<LoginPage onLogin={setUser} initialMode="admin" />}
+        />
+
+        <Route
+          path="/subjects/:subjectId"
+          element={<SubjectPage isAdmin={["admin", "superadmin"].includes(user?.role)} />}
+        />
+
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </Layout>

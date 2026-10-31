@@ -1,5 +1,5 @@
 import "./config/loadEnvironment.js";
-
+import academicRoutes from "./routes/academic.js";
 import express from "express";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -25,6 +25,7 @@ app.use(express.static(FRONTEND_DIST));
 
 // API routes
 app.use(authRoutes);
+app.use(academicRoutes);
 app.use(fileRoutes);
 app.use(contactRoutes);
 app.use(chatRoutes);

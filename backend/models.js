@@ -15,25 +15,65 @@ const notesSchema = new mongoose.Schema({
   publicId: { type: String, required: true },
   resourceType: { type: String, required: true },
   subject: { type: String, required: true },
+  semester: { type: Number },
+  subjectCode: { type: String, uppercase: true, trim: true },
+  moduleNumber: { type: Number },
+  materialType: {
+    type: String,
+    enum: ["note", "question_bank", "pyq"],
+    default: "note"
+  },
   uploadedBy: { type: String, required: true },
-  uploadDate: {
-    type: Date,
-    default: Date.now
-  }
+  uploadDate: { type: Date, default: Date.now }
 });
 
 const userSchema = new mongoose.Schema({
-  username: { type: String, required: true, unique: true, trim: true, lowercase: true },
+  username: {
+    type: String,
+    required: true,
+    unique: true,
+    trim: true,
+    lowercase: true
+  },
   passwordHash: { type: String, required: true },
-  role: { type: String, enum: ["student"], default: "student" },
+  role: {
+    type: String,
+    enum: ["student", "teacher", "superadmin"],
+    default: "student"
+  },
+  assignedSemesters: [{ type: Number }],
+  assignedSubjects: [{ type: String }],
   createdAt: { type: Date, default: Date.now }
+});
+
+const semesterSchema = new mongoose.Schema({
+  number: { type: Number, required: true, unique: true, min: 1, max: 8 },
+  title: { type: String, required: true, trim: true },
+  isActive: { type: Boolean, default: true }
+});
+
+const subjectSchema = new mongoose.Schema({
+  subjectId: { type: String, required: true, unique: true, trim: true },
+  subjectCode: {
+    type: String,
+    required: true,
+    uppercase: true,
+    trim: true
+  },
+  title: { type: String, required: true, trim: true },
+  semester: { type: Number, required: true, min: 1, max: 8 },
+  isActive: { type: Boolean, default: true }
 });
 
 const refreshTokenSchema = new mongoose.Schema({
   tokenHash: { type: String, required: true, unique: true },
   userId: { type: String, required: true },
   username: { type: String, required: true },
-  role: { type: String, enum: ["student", "admin"], required: true },
+  role: {
+    type: String,
+    enum: ["student", "teacher", "superadmin", "admin"],
+    required: true
+  },
   expiresAt: { type: Date, required: true, index: { expires: 0 } },
   revokedAt: { type: Date, default: null }
 });
@@ -42,5 +82,7 @@ const Contact = mongoose.model("Contact", contactSchema);
 const Note = mongoose.model("Note", notesSchema);
 const User = mongoose.model("User", userSchema);
 const RefreshToken = mongoose.model("RefreshToken", refreshTokenSchema);
+const Semester = mongoose.model("Semester", semesterSchema);
+const Subject = mongoose.model("Subject", subjectSchema);
 
-export { Contact, Note, RefreshToken, User };
+export { Contact, Note, RefreshToken, User, Semester, Subject };

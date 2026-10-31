@@ -1,21 +1,40 @@
+
 import mammoth from "mammoth";
 import { PDFParse } from "pdf-parse";
 
-import { Note } from "../models.js";
+import { Note, Subject } from "../models.js";
 import { deleteFromCloudinary, uploadToCloudinary } from "../config/cloudinary.js";
 import { validateSubject } from "../middleware/upload.js";
 import { ApiError } from "../utils/apiError.js";
 import { ApiResponse } from "../utils/apiResponse.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 
+const resolveSubject = async (subjectId) => {
+  if (typeof subjectId !== "string" || !/^[a-zA-Z0-9_-]{1,80}$/.test(subjectId)) {
+    throw new ApiError(400, "Invalid subject");
+  }
+
+  const subject = await Subject.findOne({
+    subjectId,
+    isActive: true
+  });
+
+  if (subject) return subject;
+
+  try {
+    validateSubject(subjectId);
+    return null;
+  } catch {
+    throw new ApiError(400, "Invalid subject");
+  }
+};
+
 const extractNoteText = async (file) => {
   const fileName = (file.originalname || "").toLowerCase();
   const fileContents = Buffer.isBuffer(file.buffer) ? file.buffer : Buffer.from("");
   let text = "";
 
-  if (fileContents.length === 0) {
-    return "";
-  }
+  if (fileContents.length === 0) return "";
 
   try {
     if (fileName.endsWith(".pdf")) {
@@ -30,10 +49,10 @@ const extractNoteText = async (file) => {
       const result = await mammoth.extractRawText({ buffer: fileContents });
       text = result.value || "";
     } else if (
-      fileName.endsWith(".txt")
-      || fileName.endsWith(".md")
-      || fileName.endsWith(".csv")
-      || fileName.endsWith(".json")
+      fileName.endsWith(".txt") ||
+      fileName.endsWith(".md") ||
+      fileName.endsWith(".csv") ||
+      fileName.endsWith(".json")
     ) {
       text = fileContents.toString("utf8");
     }
@@ -49,22 +68,19 @@ const uploadNotes = asyncHandler(async (req, res) => {
     throw new ApiError(400, "No file selected");
   }
 
-  const subject = req.query.subject;
-  try {
-    validateSubject(subject);
-  } catch {
-    throw new ApiError(400, "Invalid subject");
-  }
+  const subjectId = req.query.subject;
+  const subjectDetails = await resolveSubject(subjectId);
 
   const uploadedFiles = [];
   const savedFileIds = [];
 
   try {
     for (const file of req.files) {
-      const cloudFile = await uploadToCloudinary(file, subject);
+      const cloudFile = await uploadToCloudinary(file, subjectId);
       uploadedFiles.push(cloudFile);
 
       const noteText = await extractNoteText(file);
+
       await Note.create({
         fileName: cloudFile.public_id,
         originalName: file.originalname,
@@ -72,9 +88,12 @@ const uploadNotes = asyncHandler(async (req, res) => {
         url: cloudFile.secure_url,
         publicId: cloudFile.public_id,
         resourceType: cloudFile.resource_type,
-        subject,
-        uploadedBy: "admin"
+        subject: subjectId,
+        semester: subjectDetails?.semester,
+        subjectCode: subjectDetails?.subjectCode,
+        uploadedBy: req.auth.sub
       });
+
       savedFileIds.push(cloudFile.public_id);
     }
   } catch (error) {
@@ -91,67 +110,61 @@ const uploadNotes = asyncHandler(async (req, res) => {
     throw error;
   }
 
-  res.status(201).json(new ApiResponse(201, null, "File uploaded successfully"));
+  res.status(201).json(
+    new ApiResponse(201, null, "File uploaded successfully")
+  );
 });
 
 const listNotes = asyncHandler(async (req, res) => {
-  const subject = req.query.subject;
+  const subjectId = req.query.subject;
 
-  if (!subject) {
-    return res.json([]);
-  }
+  if (!subjectId) return res.json([]);
 
-  try {
-    validateSubject(subject);
-  } catch {
-    return res.json([]);
-  }
+  await resolveSubject(subjectId);
 
-  const notes = await Note.find({ subject, url: { $exists: true, $ne: "" } })
+  const notes = await Note.find({
+    subject: subjectId,
+    url: { $exists: true, $ne: "" }
+  })
     .sort({ uploadDate: -1 })
     .select("originalName url publicId resourceType")
     .lean();
 
-  const noteFiles = [];
-  for (const note of notes) {
-    noteFiles.push({
-      id: note.publicId,
-      fileName: note.originalName,
-      url: note.url,
-      resourceType: note.resourceType
-    });
-  }
-
-  res.json(noteFiles);
+  res.json(notes.map((note) => ({
+    id: note.publicId,
+    fileName: note.originalName,
+    url: note.url,
+    resourceType: note.resourceType
+  })));
 });
 
 const deleteNote = asyncHandler(async (req, res) => {
   const fileId = req.query.filename;
-  const subject = req.query.subject;
+  const subjectId = req.query.subject;
 
-  if (!fileId || !subject) {
+  if (!fileId || !subjectId) {
     throw new ApiError(400, "Missing data");
   }
 
-  try {
-    validateSubject(subject);
-  } catch {
-    throw new ApiError(400, "Invalid subject");
-  }
+  await resolveSubject(subjectId);
 
-  const note = await Note.findOne({ publicId: fileId, subject });
-  if (!note) {
-    throw new ApiError(404, "File not found");
-  }
+  const note = await Note.findOne({
+    publicId: fileId,
+    subject: subjectId
+  });
+
+  if (!note) throw new ApiError(404, "File not found");
 
   await deleteFromCloudinary(note.publicId, note.resourceType);
   await Note.deleteOne({ _id: note._id });
 
-  res.status(200).json(new ApiResponse(
-    200,
-    { deletedRecords: 1 },
-    "File and note record deleted successfully"
-  ));
+  res.status(200).json(
+    new ApiResponse(
+      200,
+      { deletedRecords: 1 },
+      "File and note record deleted successfully"
+    )
+  );
 });
 
 export {

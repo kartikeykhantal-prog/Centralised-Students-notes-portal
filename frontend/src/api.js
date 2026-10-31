@@ -87,5 +87,26 @@ export const api = {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ subject, prompt })
-  })
+  }),
+    getSemesters: () => request("/semesters"),
+
+  getTeachers: () => request("/teachers"),
+
+  createTeacher: (teacher) => request("/teachers", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(teacher)
+  }),
+
+  updateTeacherAssignments: (teacherId, assignments) => request(
+    `/teachers/${encodeURIComponent(teacherId)}/assignments`,
+    {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(assignments)
+    }
+  ),
+
+  getTeacherAssignments: () => request("/teacher/assignments"),
+
 };

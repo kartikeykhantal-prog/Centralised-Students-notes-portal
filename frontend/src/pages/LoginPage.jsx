@@ -11,19 +11,35 @@ export const LoginPage = ({ onLogin, initialMode = "student" }) => {
   const [state, setState] = useState({ loading: false, error: "", message: "" });
 
   const submit = async (event) => {
-    event.preventDefault();
-    setState({ loading: true, error: "", message: "" });
+  event.preventDefault();
+  setState({ loading: true, error: "", message: "" });
 
-    try {
-      const response = mode === "student" && registering
+  try {
+    const response =
+      mode === "student" && registering
         ? await api.register(form)
         : await api.login(form);
-      onLogin(response.data.user);
-      navigate("/notes");
-    } catch (error) {
-      setState({ loading: false, error: error.message, message: "" });
-    };
-  };
+
+    onLogin(response.data.user);
+
+    // Redirect based on user role
+    const role = response.data.user.role;
+
+    if (role === "student") {
+      navigate("/student-dashboard");
+    } else if (role === "teacher") {
+      navigate("/teacher-dashboard");
+    } else {
+      navigate("/admin-dashboard");
+    }
+  } catch (error) {
+    setState({
+      loading: false,
+      error: error.message,
+      message: ""
+    });
+  }
+};
 
   return (
     <section className="auth-page">

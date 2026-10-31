@@ -14,3 +14,4 @@ uploads/*
 !uploads/subject5/.gitkeep
 !uploads/subject6/.gitkeep
 !uploads/subject7/.gitkeep
+.DS_Store

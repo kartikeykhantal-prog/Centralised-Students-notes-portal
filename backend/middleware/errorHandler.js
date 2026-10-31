@@ -15,8 +15,9 @@ const errorHandler = (error, req, res, next) => {
   } else if (error instanceof multer.MulterError && error.code === "LIMIT_FILE_SIZE") {
     apiError = new ApiError(400, `Each file must be ${MAX_FILE_SIZE_BYTES} bytes or smaller`);
   } else {
-    apiError = new ApiError(500, "Internal server error");
-  }
+  console.error(error);
+  apiError = new ApiError(500, "Internal server error");
+}
 
   const response = new ApiResponse(
     apiError.statusCode,
