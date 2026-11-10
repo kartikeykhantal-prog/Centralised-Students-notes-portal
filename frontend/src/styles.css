@@ -2773,3 +2773,72 @@ html[data-theme="dark"] .dashboard-tip p {
     padding: 19px;
   }
 }
+/* AI Chat Markdown Styling */
+.markdown-content {
+  min-width: 0;
+  padding: 11px 14px;
+  border: 1px solid rgba(186, 230, 253, .12);
+  border-radius: 4px 14px 14px 14px;
+  background: rgba(255, 255, 255, .09);
+  overflow-wrap: anywhere;
+  font-size: .82rem;
+  line-height: 1.7;
+}
+
+.markdown-content > :first-child { margin-top: 0; }
+.markdown-content > :last-child { margin-bottom: 0; }
+
+.markdown-content h1,
+.markdown-content h2,
+.markdown-content h3 {
+  margin: 14px 0 8px;
+  color: #bae6fd;
+  line-height: 1.4;
+}
+
+.markdown-content h1 { font-size: 1.15rem; }
+.markdown-content h2 { font-size: 1.05rem; }
+.markdown-content h3 { font-size: .95rem; }
+
+.markdown-content p { margin: 7px 0; }
+
+.markdown-content ul,
+.markdown-content ol {
+  margin: 7px 0;
+  padding-left: 22px;
+}
+
+.markdown-content li { margin: 4px 0; }
+.markdown-content strong { color: #ffffff; }
+
+.markdown-content code {
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, .25);
+  overflow-wrap: anywhere;
+}
+
+.markdown-content pre {
+  padding: 12px;
+  border-radius: 8px;
+  overflow-x: auto;
+  background: rgba(0, 0, 0, .3);
+}
+
+.markdown-content pre code {
+  padding: 0;
+  background: transparent;
+}
+
+.markdown-content blockquote {
+  margin: 10px 0;
+  padding-left: 12px;
+  border-left: 3px solid #7dd3fc;
+  color: #cbd5e1;
+}
+
+.chat-message.user .markdown-content {
+  border-color: rgba(125, 211, 252, .22);
+  border-radius: 14px 4px 14px 14px;
+  background: #176ca2;
+}

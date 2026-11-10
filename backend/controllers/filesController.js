@@ -8,6 +8,7 @@ import { validateSubject } from "../middleware/upload.js";
 import { ApiError } from "../utils/apiError.js";
 import { ApiResponse } from "../utils/apiResponse.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
+import { queueMaterialForAI } from "../services/aiService.js";
 
 const resolveSubject = async (subjectId) => {
   if (typeof subjectId !== "string" || !/^[a-zA-Z0-9_-]{1,80}$/.test(subjectId)) {
@@ -71,8 +72,20 @@ const uploadNotes = asyncHandler(async (req, res) => {
   const subjectId = req.query.subject;
   const subjectDetails = await resolveSubject(subjectId);
 
+  const moduleNumber = Number(req.body?.moduleNumber ?? 1);
+  const materialType = req.body?.materialType ?? "note";
+
+  if (!Number.isInteger(moduleNumber) || moduleNumber < 1 || moduleNumber > 5) {
+    throw new ApiError(400, "Module number must be between 1 and 5");
+  }
+
+  if (!["note", "question_bank", "pyq"].includes(materialType)) {
+    throw new ApiError(400, "Invalid material type");
+  }
+
   const uploadedFiles = [];
   const savedFileIds = [];
+  const savedNotes = [];
 
   try {
     for (const file of req.files) {
@@ -81,7 +94,7 @@ const uploadNotes = asyncHandler(async (req, res) => {
 
       const noteText = await extractNoteText(file);
 
-      await Note.create({
+      const savedNote = await Note.create({
         fileName: cloudFile.public_id,
         originalName: file.originalname,
         noteText: noteText.slice(0, 200000),
@@ -91,9 +104,12 @@ const uploadNotes = asyncHandler(async (req, res) => {
         subject: subjectId,
         semester: subjectDetails?.semester,
         subjectCode: subjectDetails?.subjectCode,
+        moduleNumber,
+        materialType,
         uploadedBy: req.auth.sub
       });
 
+      savedNotes.push(savedNote);
       savedFileIds.push(cloudFile.public_id);
     }
   } catch (error) {
@@ -110,9 +126,37 @@ const uploadNotes = asyncHandler(async (req, res) => {
     throw error;
   }
 
-  res.status(201).json(
-    new ApiResponse(201, null, "File uploaded successfully")
-  );
+  let aiQueued = 0;
+
+  for (const note of savedNotes) {
+    if (
+      !note.originalName.toLowerCase().endsWith(".pdf") ||
+      !note.semester ||
+      !note.subjectCode
+    ) {
+      continue;
+    }
+
+    try {
+      await queueMaterialForAI({
+        materialId: note._id.toString(),
+        cloudinaryUrl: note.url,
+        semester: note.semester,
+        subjectCode: note.subjectCode,
+        moduleNumber: note.moduleNumber,
+        type: note.materialType
+      });
+      aiQueued += 1;
+    } catch (error) {
+      console.warn("AI indexing could not be queued for", note.originalName, error.message);
+    }
+  }
+
+  const message = aiQueued > 0
+    ? `Files uploaded successfully. AI indexing queued for ${aiQueued} PDF(s).`
+    : "Files uploaded successfully.";
+
+  res.status(201).json(new ApiResponse(201, null, message));
 });
 
 const listNotes = asyncHandler(async (req, res) => {

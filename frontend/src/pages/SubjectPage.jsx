@@ -10,6 +10,8 @@ export const SubjectPage = ({ isAdmin }) => {
   const subject = subjects.find((item) => item.id === subjectId);
   const [files, setFiles] = useState([]);
   const [selectedFiles, setSelectedFiles] = useState([]);
+  const [moduleNumber, setModuleNumber] = useState("1");
+  const [materialType, setMaterialType] = useState("note");
   const [state, setState] = useState({ loading: true, submitting: false, error: "", message: "" });
   const inputRef = useRef(null);
   const selectedSize = selectedFiles.reduce((total, file) => total + file.size, 0);
@@ -61,6 +63,8 @@ export const SubjectPage = ({ isAdmin }) => {
 
     const formData = new FormData();
     selectedFiles.forEach((file) => formData.append("file", file));
+    formData.append("moduleNumber", moduleNumber);
+    formData.append("materialType", materialType);
     setState({ loading: false, submitting: true, error: "", message: "" });
 
     try {
@@ -101,6 +105,24 @@ export const SubjectPage = ({ isAdmin }) => {
               <p className="upload-hint">Upload PDFs, images, or documents to Cloudinary.</p>
             </div>
             <span className="upload-limit">Server-configured size limit</span>
+          </div>
+          <div className="upload-metadata">
+            <label>
+              Module
+              <select value={moduleNumber} onChange={(event) => setModuleNumber(event.target.value)}>
+                {[1, 2, 3, 4, 5].map((module) => (
+                  <option key={module} value={module}>Module {module}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Material type
+              <select value={materialType} onChange={(event) => setMaterialType(event.target.value)}>
+                <option value="note">Notes</option>
+                <option value="question_bank">Question Bank</option>
+                <option value="pyq">Previous Year Questions (PYQ)</option>
+              </select>
+            </label>
           </div>
           <label className="file-picker" htmlFor="note-files" onDragOver={(event) => event.preventDefault()} onDrop={handleFileDrop}>
             <span className="file-picker-icon" aria-hidden="true">+</span>

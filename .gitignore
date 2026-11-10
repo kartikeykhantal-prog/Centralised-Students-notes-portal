@@ -15,3 +15,4 @@ uploads/*
 !uploads/subject6/.gitkeep
 !uploads/subject7/.gitkeep
 .DS_Store
+ai-service/

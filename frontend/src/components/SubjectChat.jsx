@@ -1,3 +1,4 @@
+import ReactMarkdown from "react-markdown";
 import { useEffect, useState } from "react";
 import { api } from "../api";
 
@@ -143,7 +144,9 @@ export const SubjectChat = ({ subject }) => {
             <span className="chat-message-avatar" aria-hidden="true">
               {message.role === "assistant" ? "✦" : "You"}
             </span>
-            <p>{message.content}</p>
+            <div className="markdown-content">
+  <ReactMarkdown>{message.content}</ReactMarkdown>
+</div>
           </div>
         ))}
 

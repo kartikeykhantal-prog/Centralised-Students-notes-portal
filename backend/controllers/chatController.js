@@ -1,82 +1,12 @@
-import { Note } from "../models.js";
+import { Subject, User } from "../models.js";
 import { validateSubject } from "../middleware/upload.js";
 import { ApiError } from "../utils/apiError.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
-import { AIServiceError, generateChatReply, generateImage } from "../utils/aiService.js";
-
-const normalizeText = (value = "") => {
-  const lowercaseText = String(value).toLowerCase();
-  const textWithoutPunctuation = lowercaseText.replace(/[^a-z0-9\s]/g, " ");
-  const textWithSingleSpaces = textWithoutPunctuation.replace(/\s+/g, " ");
-  return textWithSingleSpaces.trim();
-};
-
-const buildRetrievalContext = (subject, noteEntries, latestMessage) => {
-  const allQueryWords = normalizeText(latestMessage).split(" ");
-  const queryWords = allQueryWords.filter((word) => word.length > 2);
-
-  if (!Array.isArray(noteEntries) || noteEntries.length === 0) {
-    return `No uploaded note files are available yet for ${subject}. Use the subject topic and the current question as the main context.`;
-  }
-
-  const rankedNotes = [];
-  for (const note of noteEntries) {
-    const noteText = normalizeText(note.noteText || "");
-    const noteName = normalizeText(note.originalName || "");
-    let score = 0;
-
-    for (const word of queryWords) {
-      if (noteText.includes(word)) score += 5;
-      if (noteName.includes(word)) score += 3;
-    }
-
-    if (noteName.includes(subject)) score += 2;
-    if (score > 0) rankedNotes.push({ ...note, score });
-  }
-
-  rankedNotes.sort((firstNote, secondNote) => secondNote.score - firstNote.score);
-
-  if (rankedNotes.length > 0) {
-    const matchingNotes = rankedNotes.slice(0, 3);
-    const noteSummaries = [];
-
-    for (const note of matchingNotes) {
-      const noteText = String(note.noteText || "").replace(/\s+/g, " ").trim();
-      const preview = noteText ? noteText.slice(0, 1200) : String(note.originalName || "");
-      noteSummaries.push(`${note.originalName || "Note"}: ${preview}`);
-    }
-
-    return noteSummaries.join("\n\n");
-  }
-
-  const firstNotes = noteEntries.slice(0, 3);
-  const noteSummaries = [];
-
-  for (const note of firstNotes) {
-    const noteText = String(note.noteText || "").replace(/\s+/g, " ").trim();
-    const preview = noteText ? noteText.slice(0, 800) : String(note.originalName || "");
-    noteSummaries.push(`${note.originalName || "Note"}: ${preview}`);
-  }
-
-  return noteSummaries.join("\n\n");
-};
-
-const buildMemorySummary = (messages = []) => {
-  const recentMessages = messages.slice(-8);
-  const messageSummaries = [];
-
-  for (const message of recentMessages) {
-    if (typeof message?.content !== "string" || !message.content.trim()) continue;
-
-    const shortContent = message.content.trim().slice(0, 180);
-    messageSummaries.push(`${message.role}: ${shortContent}`);
-  }
-
-  return messageSummaries.join(" | ");
-};
+import { AIServiceError, generateImage } from "../utils/aiService.js";
+import { getAIChatAnswer } from "../services/aiService.js";
 
 const chat = asyncHandler(async (req, res) => {
-  const { subject, messages, memorySummary } = req.body || {};
+  const { subject, messages } = req.body || {};
 
   try {
     validateSubject(subject);
@@ -88,64 +18,74 @@ const chat = asyncHandler(async (req, res) => {
     throw new ApiError(400, "Please provide between 1 and 12 chat messages");
   }
 
-  const safeMessages = [];
-  for (const message of messages) {
-    const isAllowedRole = ["user", "assistant"].includes(message?.role);
-    const hasTextContent = typeof message?.content === "string";
-    if (!isAllowedRole || !hasTextContent) continue;
+  const safeMessages = messages
+    .filter((message) =>
+      ["user", "assistant"].includes(message?.role) &&
+      typeof message?.content === "string"
+    )
+    .map((message) => ({
+      role: message.role,
+      content: message.content.trim().slice(0, 2000)
+    }))
+    .filter((message) => message.content);
 
-    const content = message.content.trim().slice(0, 2000);
-    if (content) safeMessages.push({ role: message.role, content });
+  const latestUserMessage = safeMessages
+    .filter((message) => message.role === "user")
+    .at(-1)?.content;
+
+  if (!latestUserMessage) {
+    throw new ApiError(400, "A student question is required");
   }
 
-  if (safeMessages.length === 0) {
-    throw new ApiError(400, "A chat message is required");
+  const subjectRecord = await Subject.findOne({
+    subjectId: subject,
+    isActive: true
+  }).lean();
+
+  if (!subjectRecord) {
+    throw new ApiError(404, "Subject not found or inactive");
   }
 
-  let noteEntries = [];
-  try {
-    const notes = await Note.find({ subject })
-      .select("originalName noteText")
-      .sort({ uploadDate: -1 })
+  if (req.auth.role === "teacher") {
+    const teacher = await User.findById(req.auth.sub)
+      .select("role assignedSubjects assignedSemesters")
       .lean();
 
-    for (const note of notes) {
-      noteEntries.push({
-        originalName: note.originalName,
-        noteText: note.noteText || ""
-      });
+    if (!teacher || teacher.role !== "teacher") {
+      throw new ApiError(403, "Teacher account is unavailable");
     }
-  } catch (error) {
-    console.warn("Chat context unavailable because the database is not connected:", error.message);
+
+    const hasSubjectAssignment =
+      (teacher.assignedSubjects || []).includes(subject);
+
+    const hasSemesterAssignment =
+      (teacher.assignedSemesters || []).includes(subjectRecord.semester);
+
+    if (!hasSubjectAssignment && !hasSemesterAssignment) {
+      throw new ApiError(403, "You are not assigned to this subject");
+    }
+  } else if (!["student", "admin", "superadmin"].includes(req.auth.role)) {
+    throw new ApiError(403, "Access to chat is not permitted");
   }
 
-  const userMessages = safeMessages.filter((message) => message.role === "user");
-  const latestUserMessage = userMessages[userMessages.length - 1]?.content || "";
-  const retrievalContext = buildRetrievalContext(subject, noteEntries, latestUserMessage);
-  const conversationMemory = memorySummary || buildMemorySummary(safeMessages);
-  const noteNames = [];
-
-  for (const note of noteEntries) {
-    noteNames.push(note.originalName);
-  }
-
-  let reply;
   try {
-    reply = await generateChatReply({
-      subject,
-      messages: safeMessages,
-      noteNames,
-      retrievalContext,
-      memorySummary: conversationMemory
+    const result = await getAIChatAnswer({
+      semester: subjectRecord.semester,
+      subjectCode: subjectRecord.subjectCode,
+      moduleNumber: null,
+      question: latestUserMessage
+    });
+
+    res.json({
+      reply: result.answer,
+      sources: result.sources || [],
+      pyqInsights: result.pyqInsights || [],
+      cached: result.cached || false
     });
   } catch (error) {
-    if (error instanceof AIServiceError) {
-      throw new ApiError(error.status, error.message);
-    }
-    throw error;
+    console.error("AI chat request failed:", error.message);
+    throw new ApiError(502, "AI chat service is temporarily unavailable. Please try again.");
   }
-
-  res.json({ reply });
 });
 
 const image = asyncHandler(async (req, res) => {
