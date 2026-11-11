@@ -108,18 +108,15 @@ const requireSubjectAssignment = async (req, res, next) => {
       });
     }
 
-    const hasSubjectAssignment =
-      req.auth.assignedSubjects.includes(subjectId);
+    const hasSubjectAssignment = (
+      req.auth.assignedSubjects || []
+    ).some((assignedId) => String(assignedId) === String(subjectId));
 
-    const hasSemesterAssignment =
-      req.auth.assignedSemesters.includes(subject.semester);
-
-    if (!hasSubjectAssignment && !hasSemesterAssignment) {
+    if (!hasSubjectAssignment) {
       return res.status(403).json({
         message: "You are not assigned to this subject"
       });
     }
-
     req.subject = subject;
     next();
   } catch (error) {

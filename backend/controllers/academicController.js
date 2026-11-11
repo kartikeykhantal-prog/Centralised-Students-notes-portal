@@ -301,13 +301,10 @@ const getTeacherAssignments = asyncHandler(async (req, res) => {
   if (!teacher) throw new ApiError(404, "Teacher not found");
 
   const semesterNumbers = teacher.assignedSemesters || [];
-  const subjects = await Subject.find({
-    isActive: true,
-    $or: [
-      { subjectId: { $in: teacher.assignedSubjects || [] } },
-      { semester: { $in: semesterNumbers } }
-    ]
-  }).sort({ semester: 1, title: 1 }).lean();
+const subjects = await Subject.find({
+  isActive: true,
+  subjectId: { $in: teacher.assignedSubjects || [] }
+}).sort({ semester: 1, title: 1 }).lean();
 
   res.status(200).json(new ApiResponse(200, {
     username: teacher.username,

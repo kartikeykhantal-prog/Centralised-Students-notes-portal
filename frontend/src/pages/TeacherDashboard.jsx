@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -15,6 +16,7 @@ export const TeacherDashboard = ({ user }) => {
     assignedSemesters: [],
     subjects: []
   });
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -25,12 +27,15 @@ export const TeacherDashboard = ({ user }) => {
     try {
       const response = await api.getTeacherAssignments();
 
+      // Backend returns assignedSubjects, not subjects.
       setAssignments({
         assignedSemesters: response.data?.assignedSemesters || [],
-        subjects: response.data?.subjects || []
+        subjects: response.data?.assignedSubjects || []
       });
     } catch (err) {
-      setError(err.message || "Unable to load teacher information.");
+      setError(
+        err.message || "Unable to load teacher information."
+      );
     } finally {
       setLoading(false);
     }
@@ -46,6 +51,7 @@ export const TeacherDashboard = ({ user }) => {
   return (
     <section className="student-dashboard">
 
+      {/* Welcome Section */}
       <div className="dashboard-welcome">
         <div>
           <span className="dashboard-eyebrow">
@@ -66,6 +72,7 @@ export const TeacherDashboard = ({ user }) => {
         </div>
       </div>
 
+      {/* Statistics */}
       <div className="student-stats">
 
         <div className="stat-card">
@@ -109,6 +116,7 @@ export const TeacherDashboard = ({ user }) => {
 
       </div>
 
+      {/* Error Message */}
       {error && (
         <div className="dashboard-tip">
           <p>{error}</p>
@@ -122,6 +130,7 @@ export const TeacherDashboard = ({ user }) => {
         </div>
       )}
 
+      {/* Assigned Subjects */}
       <div className="dashboard-section-heading">
         <div>
           <span className="dashboard-eyebrow">
@@ -143,6 +152,7 @@ export const TeacherDashboard = ({ user }) => {
       ) : subjects.length === 0 ? (
         <div className="dashboard-tip">
           <BookOpen size={22} />
+
           <p>
             No subjects have been assigned to you yet.
             Please contact the administrator.
@@ -162,9 +172,7 @@ export const TeacherDashboard = ({ user }) => {
 
               <h3>{subject.title}</h3>
 
-              <p>
-                {subject.subjectCode}
-              </p>
+              <p>{subject.subjectCode}</p>
 
               <span className="quick-card-link">
                 Open subject <ArrowRight size={16} />
@@ -174,6 +182,7 @@ export const TeacherDashboard = ({ user }) => {
         </div>
       )}
 
+      {/* Assigned Semesters */}
       <div className="dashboard-section-heading semester-section-heading">
         <div>
           <span className="dashboard-eyebrow">

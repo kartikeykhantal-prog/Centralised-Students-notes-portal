@@ -47,8 +47,7 @@ export const Layout = ({ children, user, setUser }) => {
     : role === "teacher"
     ? [
         { label: "Dashboard", path: "/teacher-dashboard", icon: LayoutDashboard },
-        { label: "My Subjects", path: "/teacher-subjects", icon: BookOpen },
-        { label: "Notes Library", path: "/notes", icon: Library }
+        { label: "My Subjects", path: "/teacher-subjects", icon: BookOpen }
       ]
     : [
         { label: "Dashboard", path: "/student-dashboard", icon: LayoutDashboard },

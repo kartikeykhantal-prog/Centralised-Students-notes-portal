@@ -67,7 +67,16 @@ const App = () => {
           }
         />
 
-        <Route path="/notes" element={<NotesPage />} />
+        <Route
+          path="/notes"
+          element={
+            user ? (
+              <NotesPage user={user} />
+            ) : (
+              <Navigate to="/login" replace />
+            )
+          }
+        />
         <Route path="/about" element={<AboutPage />} />
         <Route path="/contact" element={<ContactPage />} />
 
@@ -83,7 +92,16 @@ const App = () => {
 
         <Route
           path="/subjects/:subjectId"
-          element={<SubjectPage isAdmin={["admin", "superadmin"].includes(user?.role)} />}
+          element={
+            user ? (
+              <SubjectPage
+                user={user}
+                isAdmin={["admin", "superadmin"].includes(user.role)}
+              />
+            ) : (
+              <Navigate to="/login" replace />
+            )
+          }
         />
 
         <Route path="*" element={<Navigate to="/" replace />} />
