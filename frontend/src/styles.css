@@ -2842,3 +2842,179 @@ html[data-theme="dark"] .dashboard-tip p {
   border-radius: 14px 4px 14px 14px;
   background: #176ca2;
 }
+
+/* Improved AI Chat Markdown Rendering */
+
+.chat-message {
+  width: min(96%, 900px);
+  min-width: 0;
+}
+
+.markdown-content {
+  flex: 1;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  white-space: normal;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+.chat-message .markdown-content p {
+  margin: 8px 0;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: inherit;
+}
+
+.markdown-content h1,
+.markdown-content h2,
+.markdown-content h3,
+.markdown-content h4 {
+  margin: 18px 0 10px;
+  color: #bae6fd;
+  line-height: 1.4;
+}
+
+.markdown-content ul,
+.markdown-content ol {
+  padding-left: 24px;
+  margin: 10px 0;
+}
+
+.markdown-content li {
+  margin: 5px 0;
+}
+
+.markdown-content table {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  border-collapse: collapse;
+  overflow-x: auto;
+  margin: 14px 0;
+  font-size: 0.85rem;
+}
+
+.markdown-content th,
+.markdown-content td {
+  padding: 10px 12px;
+  border: 1px solid rgba(186, 230, 253, 0.25);
+  text-align: left;
+  vertical-align: top;
+  min-width: 100px;
+}
+
+.markdown-content th {
+  background: rgba(56, 189, 248, 0.16);
+  color: #bae6fd;
+  font-weight: 700;
+}
+
+.markdown-content tr:nth-child(even) {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.markdown-content pre {
+  max-width: 100%;
+  overflow-x: auto;
+  white-space: pre;
+  padding: 14px;
+  border-radius: 9px;
+  background: rgba(0, 0, 0, 0.35);
+}
+
+.markdown-content pre code {
+  white-space: pre;
+  overflow-wrap: normal;
+}
+
+.markdown-content code {
+  font-size: 0.9em;
+}
+
+.markdown-content blockquote {
+  margin: 12px 0;
+  padding: 8px 14px;
+  border-left: 3px solid #7dd3fc;
+  background: rgba(125, 211, 252, 0.06);
+}
+
+.markdown-content hr {
+  border: none;
+  border-top: 1px solid rgba(186, 230, 253, 0.2);
+  margin: 18px 0;
+}
+
+.markdown-content img {
+  max-width: 100%;
+  height: auto;
+}
+
+.markdown-content a {
+  color: #7dd3fc;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 600px) {
+  .chat-message {
+    width: 100%;
+  }
+
+  .markdown-content {
+    font-size: 0.85rem;
+  }
+
+  .markdown-content th,
+  .markdown-content td {
+    padding: 7px;
+    min-width: 85px;
+  }
+}
+/* AI Chat Markdown Tables */
+.markdown-content table {
+  display: block;
+  width: 100%;
+  border-collapse: collapse;
+  overflow-x: auto;
+  margin: 12px 0;
+  font-size: 0.78rem;
+}
+
+.markdown-content th,
+.markdown-content td {
+  padding: 10px;
+  border: 1px solid rgba(186, 230, 253, 0.2);
+  text-align: left;
+  vertical-align: top;
+  min-width: 120px;
+}
+
+.markdown-content th {
+  background: rgba(56, 189, 248, 0.16);
+  color: #bae6fd;
+  font-weight: 700;
+}
+
+.markdown-content td {
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.markdown-content tr:nth-child(even) td {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.markdown-content hr {
+  border: 0;
+  border-top: 1px solid rgba(186, 230, 253, 0.2);
+  margin: 14px 0;
+}
+
+.markdown-content a {
+  color: #7dd3fc;
+  overflow-wrap: anywhere;
+}
