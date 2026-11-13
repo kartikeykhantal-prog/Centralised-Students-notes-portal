@@ -47,7 +47,7 @@ def clean_markdown_response(content: str) -> str:
         parts[i] = text
 
     result = "```".join(parts)
-    
+    return result 
 
 
 def answer_student_doubt(
