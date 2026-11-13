@@ -1,3 +1,4 @@
+
 import mongoose from "mongoose";
 
 const contactSchema = new mongoose.Schema({
@@ -41,9 +42,68 @@ const userSchema = new mongoose.Schema({
     enum: ["student", "teacher", "superadmin"],
     default: "student"
   },
+  branch: {
+    type: String,
+    enum: ["CS", "IS"],
+    required: function () {
+      return this.role === "student";
+    }
+  },
+  admissionYear: {
+    type: Number,
+    required: function () {
+      return this.role === "student";
+    }
+  },
+  currentSemester: {
+    type: Number,
+    min: 1,
+    max: 8,
+    required: function () {
+      return this.role === "student";
+    }
+  },
   assignedSemesters: [{ type: Number }],
   assignedSubjects: [{ type: String }],
   createdAt: { type: Date, default: Date.now }
+});
+
+const authorizedStudentSchema = new mongoose.Schema({
+  usn: {
+    type: String,
+    required: true,
+    unique: true,
+    trim: true,
+    uppercase: true
+  },
+  name: {
+    type: String,
+    required: true,
+    trim: true
+  },
+  branch: {
+    type: String,
+    required: true,
+    enum: ["CS", "IS"]
+  },
+  admissionYear: {
+    type: Number,
+    required: true
+  },
+  currentSemester: {
+    type: Number,
+    required: true,
+    min: 1,
+    max: 8
+  },
+  isAuthorized: {
+    type: Boolean,
+    default: true
+  },
+  createdAt: {
+    type: Date,
+    default: Date.now
+  }
 });
 
 const semesterSchema = new mongoose.Schema({
@@ -61,6 +121,11 @@ const subjectSchema = new mongoose.Schema({
     trim: true
   },
   title: { type: String, required: true, trim: true },
+  branch: {
+    type: String,
+    enum: ["CS", "IS"],
+    required: false
+  },
   semester: { type: Number, required: true, min: 1, max: 8 },
   isActive: { type: Boolean, default: true }
 });
@@ -81,8 +146,20 @@ const refreshTokenSchema = new mongoose.Schema({
 const Contact = mongoose.model("Contact", contactSchema);
 const Note = mongoose.model("Note", notesSchema);
 const User = mongoose.model("User", userSchema);
+const AuthorizedStudent = mongoose.model(
+  "AuthorizedStudent",
+  authorizedStudentSchema
+);
 const RefreshToken = mongoose.model("RefreshToken", refreshTokenSchema);
 const Semester = mongoose.model("Semester", semesterSchema);
 const Subject = mongoose.model("Subject", subjectSchema);
 
-export { Contact, Note, RefreshToken, User, Semester, Subject };
+export {
+  Contact,
+  Note,
+  RefreshToken,
+  User,
+  AuthorizedStudent,
+  Semester,
+  Subject
+};

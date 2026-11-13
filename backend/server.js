@@ -12,6 +12,7 @@ import authRoutes from "./routes/auth.js";
 import contactRoutes from "./routes/contact.js";
 import fileRoutes from "./routes/files.js";
 import chatRoutes from "./routes/chat.js";
+import studentRoutes from "./routes/students.js";
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
@@ -29,6 +30,7 @@ app.use(academicRoutes);
 app.use(fileRoutes);
 app.use(contactRoutes);
 app.use(chatRoutes);
+app.use(studentRoutes);
 
 // React client-side routes
 app.use((req, res, next) => {

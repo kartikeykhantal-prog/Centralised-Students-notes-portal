@@ -1,23 +1,36 @@
+
 import multer from "multer";
 import { ApiError } from "../utils/apiError.js";
 import { ApiResponse } from "../utils/apiResponse.js";
 import { MAX_FILE_SIZE_BYTES } from "./upload.js";
+import { MAX_STUDENT_LIST_SIZE } from "./studentListUpload.js";
 
 const errorHandler = (error, req, res, next) => {
   if (res.headersSent) {
     return next(error);
-  };
+  }
 
   let apiError;
 
   if (error instanceof ApiError) {
     apiError = error;
-  } else if (error instanceof multer.MulterError && error.code === "LIMIT_FILE_SIZE") {
-    apiError = new ApiError(400, `Each file must be ${MAX_FILE_SIZE_BYTES} bytes or smaller`);
+  } else if (
+    error instanceof multer.MulterError &&
+    error.code === "LIMIT_FILE_SIZE"
+  ) {
+    const isStudentListUpload = req.path === "/admin/students/upload";
+    const maxSize = isStudentListUpload
+      ? MAX_STUDENT_LIST_SIZE
+      : MAX_FILE_SIZE_BYTES;
+
+    apiError = new ApiError(
+      400,
+      `File must be ${maxSize} bytes or smaller`
+    );
   } else {
-  console.error(error);
-  apiError = new ApiError(500, "Internal server error");
-}
+    console.error(error);
+    apiError = new ApiError(500, "Internal server error");
+  }
 
   const response = new ApiResponse(
     apiError.statusCode,
@@ -31,6 +44,6 @@ const errorHandler = (error, req, res, next) => {
   }
 
   res.status(apiError.statusCode).json(response);
-}
+};
 
 export { errorHandler };
