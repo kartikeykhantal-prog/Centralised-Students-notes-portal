@@ -76,6 +76,7 @@ export const SubjectChat = ({ subject }) => {
         recentMessages,
         memorySummary
       );
+      
 
       setMessages((currentMessages) => [
         ...currentMessages,
@@ -212,7 +213,7 @@ export const SubjectChat = ({ subject }) => {
               <ReactMarkdown
                 remarkPlugins={[remarkGfm]}
               >
-                {message.content || ""}
+                {formatChatContent(message.content || "")}
               </ReactMarkdown>
             </div>
           </div>
