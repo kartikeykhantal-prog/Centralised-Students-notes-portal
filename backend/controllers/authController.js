@@ -6,7 +6,11 @@ import {
   hashToken,
   verifyRefreshToken
 } from "../config/authentication.js";
-import { RefreshToken, User } from "../models.js";
+import {
+  AuthorizedStudent,
+  RefreshToken,
+  User
+} from "../models.js";
 import { ApiError } from "../utils/apiError.js";
 import { ApiResponse } from "../utils/apiResponse.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
@@ -77,48 +81,84 @@ const issueTokens = async (res, user) => {
 };
 
 const registerStudent = asyncHandler(async (req, res) => {
-  const username = normalizeUsername(req.body.username);
+  const usn = typeof req.body.usn === "string"
+    ? req.body.usn.trim().toUpperCase()
+    : "";
+
   const password = req.body.password;
-  checkCredentials(username, password);
+
+  if (!usn || typeof password !== "string" || !password) {
+    throw new ApiError(400, "USN and password are required");
+  }
 
   if (password.length < 8) {
-    throw new ApiError(400, "Student passwords must be at least 8 characters");
+    throw new ApiError(
+      400,
+      "Student passwords must be at least 8 characters"
+    );
   }
 
-  const usernameIsValid = /^[a-z0-9._-]{3,30}$/.test(username);
-  if (!usernameIsValid) {
-    throw new ApiError(400, "Username must contain 3-30 letters, numbers, dots, underscores, or hyphens");
+  if (!/^[A-Z0-9]{3,30}$/.test(usn)) {
+    throw new ApiError(400, "Please enter a valid USN");
   }
+
+  const authorizedStudent = await AuthorizedStudent.findOne({
+    usn,
+    isAuthorized: true
+  });
+
+  if (!authorizedStudent) {
+    throw new ApiError(
+      403,
+      "Your USN is not authorized for registration. Contact the administrator."
+    );
+  }
+
+  const username = usn.toLowerCase();
 
   const existingUser = await User.findOne({ username });
+
   if (existingUser) {
-    throw new ApiError(409, "Username is already registered");
+    throw new ApiError(409, "This USN is already registered");
   }
 
   const passwordHash = await bcrypt.hash(password, 12);
+
   const newUser = await User.create({
     username,
+    name: authorizedStudent.name,
     passwordHash,
-    role: "student"
+    role: "student",
+    branch: authorizedStudent.branch,
+    admissionYear: authorizedStudent.admissionYear,
+    currentSemester: authorizedStudent.currentSemester
   });
+
   const userDetails = {
     id: newUser.id,
-    username,
-    role: "student"
+    username: newUser.username,
+    role: newUser.role
   };
+
   const tokens = await issueTokens(res, userDetails);
 
-  res.status(201).json(new ApiResponse(201, tokens, "Student account created"));
+  res.status(201).json(
+    new ApiResponse(201, tokens, "Student account created successfully")
+  );
 });
 
 const loginUser = asyncHandler(async (req, res) => {
   const username = normalizeUsername(req.body.username);
   const password = req.body.password;
+
   checkCredentials(username, password);
 
-  // Admin credentials come from environment variables; student accounts are stored in the database.
+  // Admin credentials remain environment-based.
   const adminUsername = normalizeUsername(process.env.ADMIN_USERNAME);
-  const isAdmin = username === adminUsername && password === process.env.ADMIN_PASSWORD;
+  const isAdmin =
+    username === adminUsername &&
+    password === process.env.ADMIN_PASSWORD;
+
   let user;
 
   if (isAdmin) {
@@ -128,26 +168,47 @@ const loginUser = asyncHandler(async (req, res) => {
       role: "admin"
     };
   } else {
-    const student = await User.findOne({ username });
+    const account = await User.findOne({ username });
     let passwordMatches = false;
 
-    if (student) {
-      passwordMatches = await bcrypt.compare(password, student.passwordHash);
+    if (account) {
+      passwordMatches = await bcrypt.compare(
+        password,
+        account.passwordHash
+      );
     }
 
     if (!passwordMatches) {
       throw new ApiError(401, "Invalid username or password");
     }
 
+    // Recheck student authorization at login.
+    if (account.role === "student") {
+      const authorizedStudent = await AuthorizedStudent.findOne({
+        usn: username.toUpperCase(),
+        isAuthorized: true
+      });
+
+      if (!authorizedStudent) {
+        throw new ApiError(
+          403,
+          "Your student account is not currently authorized. Contact the administrator."
+        );
+      }
+    }
+
     user = {
-      id: student.id,
-      username: student.username,
-      role: student.role
+      id: account.id,
+      username: account.username,
+      role: account.role
     };
   }
 
   const tokens = await issueTokens(res, user);
-  res.status(200).json(new ApiResponse(200, tokens, "Login successful"));
+
+  res.status(200).json(
+    new ApiResponse(200, tokens, "Login successful")
+  );
 });
 
 const refreshUserSession = asyncHandler(async (req, res) => {

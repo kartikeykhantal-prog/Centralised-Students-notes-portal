@@ -13,6 +13,7 @@ import contactRoutes from "./routes/contact.js";
 import fileRoutes from "./routes/files.js";
 import chatRoutes from "./routes/chat.js";
 import studentRoutes from "./routes/students.js";
+import branchRoutes from "./routes/branches.js";
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
@@ -27,6 +28,7 @@ app.use(express.static(FRONTEND_DIST));
 // API routes
 app.use(authRoutes);
 app.use(academicRoutes);
+app.use("/branches", branchRoutes);
 app.use(fileRoutes);
 app.use(contactRoutes);
 app.use(chatRoutes);

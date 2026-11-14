@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -6,9 +7,11 @@ import {
   BookOpen,
   Layers,
   ArrowRight,
+  Network,
   ShieldCheck,
   RefreshCw,
-  UserPlus
+  UserPlus,
+  FileSpreadsheet
 } from "lucide-react";
 import { api } from "../api";
 
@@ -110,7 +113,7 @@ export const AdminDashboard = ({ user }) => {
       </div>
 
       <div className="quick-access-grid">
-          <Link to="/teacher-management" className="quick-access-card">
+        <Link to="/teacher-management" className="quick-access-card">
           <div className="quick-card-icon blue">
             <Users size={25} />
           </div>
@@ -118,6 +121,28 @@ export const AdminDashboard = ({ user }) => {
           <p>Create teacher accounts and manage their semester and subject assignments.</p>
           <span className="quick-card-link">
             Manage teachers <ArrowRight size={16} />
+          </span>
+        </Link>
+
+        <Link to="/student-management" className="quick-access-card">
+          <div className="quick-card-icon green">
+            <FileSpreadsheet size={25} />
+          </div>
+          <h3>Student Management</h3>
+          <p>Upload the authorized student roster and manage student access.</p>
+          <span className="quick-card-link">
+            Manage students <ArrowRight size={16} />
+          </span>
+        </Link>
+
+        <Link to="/branch-management" className="quick-access-card">
+          <div className="quick-card-icon purple">
+            <Network size={25} />
+          </div>
+          <h3>Branch Management</h3>
+          <p>Add and manage engineering branches for your college.</p>
+          <span className="quick-card-link">
+            Manage branches <ArrowRight size={16} />
           </span>
         </Link>
 
@@ -166,7 +191,7 @@ export const AdminDashboard = ({ user }) => {
           </div>
         ) : (
           teachers.slice(0, 5).map((teacher) => (
-            <div className="admin-teacher-row" key={teacher.id}>
+            <div className="admin-teacher-row" key={teacher._id || teacher.id}>
               <div className="teacher-avatar">
                 {(teacher.username?.[0] || "T").toUpperCase()}
               </div>

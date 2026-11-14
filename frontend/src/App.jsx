@@ -13,10 +13,12 @@ import { StudentDashboard } from "./pages/StudentDashboard";
 import { AdminDashboard } from "./pages/AdminDashboard";
 import { TeacherDashboard } from "./pages/TeacherDashboard";
 import { TeachersPage } from "./pages/TeachersPage";
-
+import { StudentManagementPage } from "./pages/StudentManagementPage";
+import { BranchManagementPage } from "./pages/BranchManagementPage";
 const App = () => {
   const [user, setUser] = useState(null);
   const [sessionLoading, setSessionLoading] = useState(true);
+  console.log("Logged-in user:", user);
 
   useEffect(() => {
     api.restoreSession()
@@ -63,6 +65,22 @@ const App = () => {
           element={
             ["admin", "superadmin"].includes(user?.role)
               ? <TeachersPage />
+              : <Navigate to="/login" replace />
+          }
+        />
+        <Route
+          path="/branch-management"
+          element={
+            ["admin", "superadmin"].includes(user?.role)
+              ? <BranchManagementPage />
+              : <Navigate to="/login" replace />
+          }
+        />
+        <Route
+          path="/branch-management"
+          element={
+            user?.role === "superadmin"
+              ? <BranchManagementPage />
               : <Navigate to="/login" replace />
           }
         />

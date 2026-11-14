@@ -1,0 +1,130 @@
+
+import { useState } from "react";
+import { api } from "../api";
+import { Upload, FileSpreadsheet, Users } from "lucide-react";
+
+export const StudentManagementPage = () => {
+  const [file, setFile] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [result, setResult] = useState(null);
+
+  const handleUpload = async (event) => {
+    event.preventDefault();
+
+    if (!file) {
+      setError("Please select a CSV or XLSX file.");
+      return;
+    }
+
+    setLoading(true);
+    setError("");
+    setResult(null);
+
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+
+      const response = await api.uploadAuthorizedStudents(formData);
+      setResult(response.data);
+      setFile(null);
+
+      event.target.reset();
+    } catch (err) {
+      setError(err.message || "Unable to upload student list.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <section className="student-dashboard">
+      <div className="dashboard-welcome">
+        <div>
+          <span className="dashboard-eyebrow">STUDENT ADMINISTRATION</span>
+          <h1>Student Management</h1>
+          <p>Import and manage the list of students authorized to access the portal.</p>
+        </div>
+        <div className="welcome-icon">
+          <Users size={42} />
+        </div>
+      </div>
+
+      <div className="teacher-form">
+        <h2>Upload student roster</h2>
+        <p>
+          Select your college student list in CSV or Excel format.
+          Only students included and authorized in this list can register.
+        </p>
+
+        <form onSubmit={handleUpload}>
+          <label htmlFor="student-roster-file">
+            Student list file
+          </label>
+
+          <input
+            id="student-roster-file"
+            type="file"
+            accept=".csv,.xlsx"
+            onChange={(event) => {
+              setFile(event.target.files?.[0] || null);
+              setError("");
+              setResult(null);
+            }}
+            required
+          />
+
+          <p>
+            Maximum file size: 2 MB. Supported formats: CSV and XLSX.
+          </p>
+
+          <button
+            className="primary-button"
+            type="submit"
+            disabled={loading || !file}
+          >
+            <Upload size={17} />
+            {loading ? "Uploading..." : "Upload student list"}
+          </button>
+        </form>
+
+        {error && (
+          <div className="dashboard-tip">
+            <p>{error}</p>
+          </div>
+        )}
+
+        {result && (
+          <div className="dashboard-tip">
+            <FileSpreadsheet size={22} />
+            <div>
+              <strong>Student list imported successfully</strong>
+              <p>Total rows: {result.totalRows}</p>
+              <p>Authorized students: {result.authorizedStudents}</p>
+              <p>Unauthorized students: {result.unauthorizedStudents}</p>
+            </div>
+          </div>
+        )}
+      </div>
+
+      <div className="teacher-form">
+        <h2>Required file columns</h2>
+        <p>Your file must contain these column headers:</p>
+
+        <ul>
+          <li>usn</li>
+          <li>name</li>
+          <li>branch</li>
+          <li>admissionYear</li>
+          <li>currentSemester</li>
+          <li>isAuthorized (optional; defaults to true for new students)</li>
+        </ul>
+
+        <p>
+          Branch must be CS or IS. Semester must be between 1 and 8.
+          Existing students not included in a new upload will not be deleted.
+        </p>
+      </div>
+    </section>
+  );
+};

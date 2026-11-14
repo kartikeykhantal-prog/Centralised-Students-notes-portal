@@ -27,7 +27,10 @@ export const LoginPage = ({ onLogin, initialMode = "student" }) => {
     try {
       const response =
         mode === "student" && registering
-          ? await api.register(form)
+          ? await api.register({
+            usn: form.username.trim().toUpperCase(),
+            password: form.password
+          })
           : await api.login(form);
 
       const user = response.data.user;
@@ -126,12 +129,14 @@ export const LoginPage = ({ onLogin, initialMode = "student" }) => {
                 : mode === "teacher"
                 ? "Sign in to upload and manage your subject notes."
                 : registering
-                ? "Use a username and password to get started."
-                : "Sign in to continue to your notes."}
+                ? "Enter your authorized college USN and choose a password."
+                : "Sign in using your college USN and password."}
             </p>
           </div>
 
-          <label htmlFor="username">Username</label>
+          <label htmlFor="username">
+            {mode === "student" ? "USN" : "Username"}
+          </label>
           <input
             id="username"
             value={form.username}
@@ -139,11 +144,11 @@ export const LoginPage = ({ onLogin, initialMode = "student" }) => {
               setForm({ ...form, username: event.target.value })
             }
             placeholder={
-              mode === "admin"
+              mode === "student"
+                ? "Enter your college USN"
+                : mode === "admin"
                 ? "Admin username"
-                : mode === "teacher"
-                ? "Teacher username"
-                : "Your username"
+                : "Teacher username"
             }
             autoComplete="username"
             required

@@ -36,6 +36,10 @@ const userSchema = new mongoose.Schema({
     trim: true,
     lowercase: true
   },
+    name: {
+    type: String,
+    trim: true
+  },
   passwordHash: { type: String, required: true },
   role: {
     type: String,
@@ -105,6 +109,24 @@ const authorizedStudentSchema = new mongoose.Schema({
     default: Date.now
   }
 });
+const branchSchema = new mongoose.Schema({
+  name: {
+    type: String,
+    required: true,
+    trim: true
+  },
+  code: {
+    type: String,
+    required: true,
+    unique: true,
+    uppercase: true,
+    trim: true
+  },
+  isActive: {
+    type: Boolean,
+    default: true
+  }
+}, { timestamps: true });
 
 const semesterSchema = new mongoose.Schema({
   number: { type: Number, required: true, unique: true, min: 1, max: 8 },
@@ -153,6 +175,7 @@ const AuthorizedStudent = mongoose.model(
 const RefreshToken = mongoose.model("RefreshToken", refreshTokenSchema);
 const Semester = mongoose.model("Semester", semesterSchema);
 const Subject = mongoose.model("Subject", subjectSchema);
+const Branch = mongoose.model("Branch", branchSchema);
 
 export {
   Contact,
@@ -161,5 +184,6 @@ export {
   User,
   AuthorizedStudent,
   Semester,
-  Subject
+  Subject,
+  Branch
 };
