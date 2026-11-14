@@ -1,5 +1,4 @@
-
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api } from "../api";
 import { Upload, FileSpreadsheet, Users } from "lucide-react";
 
@@ -8,6 +7,22 @@ export const StudentManagementPage = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState(null);
+  const [branches, setBranches] = useState([]);
+
+  useEffect(() => {
+    const loadBranches = async () => {
+      try {
+        const response = await api.getBranches();
+        setBranches(
+          (response.data || []).filter((branch) => branch.isActive)
+        );
+      } catch (err) {
+        setError(err.message || "Unable to load branches.");
+      }
+    };
+
+    loadBranches();
+  }, []);
 
   const handleUpload = async (event) => {
     event.preventDefault();
@@ -28,7 +43,6 @@ export const StudentManagementPage = () => {
       const response = await api.uploadAuthorizedStudents(formData);
       setResult(response.data);
       setFile(null);
-
       event.target.reset();
     } catch (err) {
       setError(err.message || "Unable to upload student list.");
@@ -43,7 +57,9 @@ export const StudentManagementPage = () => {
         <div>
           <span className="dashboard-eyebrow">STUDENT ADMINISTRATION</span>
           <h1>Student Management</h1>
-          <p>Import and manage the list of students authorized to access the portal.</p>
+          <p>
+            Import and manage the list of students authorized to access the portal.
+          </p>
         </div>
         <div className="welcome-icon">
           <Users size={42} />
@@ -58,9 +74,7 @@ export const StudentManagementPage = () => {
         </p>
 
         <form onSubmit={handleUpload}>
-          <label htmlFor="student-roster-file">
-            Student list file
-          </label>
+          <label htmlFor="student-roster-file">Student list file</label>
 
           <input
             id="student-roster-file"
@@ -74,9 +88,7 @@ export const StudentManagementPage = () => {
             required
           />
 
-          <p>
-            Maximum file size: 2 MB. Supported formats: CSV and XLSX.
-          </p>
+          <p>Maximum file size: 2 MB. Supported formats: CSV and XLSX.</p>
 
           <button
             className="primary-button"
@@ -121,8 +133,24 @@ export const StudentManagementPage = () => {
         </ul>
 
         <p>
-          Branch must be CS or IS. Semester must be between 1 and 8.
-          Existing students not included in a new upload will not be deleted.
+          Use one of these active branch codes in the CSV:
+        </p>
+
+        {branches.length > 0 ? (
+          <ul>
+            {branches.map((branch) => (
+              <li key={branch._id}>
+                <strong>{branch.code}</strong> — {branch.name}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p>No active branches found. Add a branch in Branch Management first.</p>
+        )}
+
+        <p>
+          Semester must be between 1 and 8. Existing students not included
+          in a new upload will not be deleted.
         </p>
       </div>
     </section>

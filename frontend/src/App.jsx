@@ -15,10 +15,11 @@ import { TeacherDashboard } from "./pages/TeacherDashboard";
 import { TeachersPage } from "./pages/TeachersPage";
 import { StudentManagementPage } from "./pages/StudentManagementPage";
 import { BranchManagementPage } from "./pages/BranchManagementPage";
+import { SubjectManagementPage } from "./pages/SubjectManagementPage";
+
 const App = () => {
   const [user, setUser] = useState(null);
   const [sessionLoading, setSessionLoading] = useState(true);
-  console.log("Logged-in user:", user);
 
   useEffect(() => {
     api.restoreSession()
@@ -44,6 +45,7 @@ const App = () => {
               : <Navigate to="/login" replace />
           }
         />
+
         <Route
           path="/teacher-dashboard"
           element={
@@ -52,14 +54,16 @@ const App = () => {
               : <Navigate to="/login" replace />
           }
         />
+
         <Route
           path="/admin-dashboard"
           element={
             ["admin", "superadmin"].includes(user?.role)
-            ? <AdminDashboard user={user} />
-           : <Navigate to="/login" replace />
-         }
+              ? <AdminDashboard user={user} />
+              : <Navigate to="/login" replace />
+          }
         />
+
         <Route
           path="/teacher-management"
           element={
@@ -68,6 +72,7 @@ const App = () => {
               : <Navigate to="/login" replace />
           }
         />
+
         <Route
           path="/branch-management"
           element={
@@ -77,10 +82,19 @@ const App = () => {
           }
         />
         <Route
-          path="/branch-management"
+          path="/student-management"
           element={
-            user?.role === "superadmin"
-              ? <BranchManagementPage />
+            ["admin", "superadmin"].includes(user?.role)
+              ? <StudentManagementPage />
+              : <Navigate to="/login" replace />
+          }
+        />
+
+        <Route
+          path="/subject-management"
+          element={
+            ["admin", "superadmin"].includes(user?.role)
+              ? <SubjectManagementPage />
               : <Navigate to="/login" replace />
           }
         />
@@ -88,13 +102,12 @@ const App = () => {
         <Route
           path="/notes"
           element={
-            user ? (
-              <NotesPage user={user} />
-            ) : (
-              <Navigate to="/login" replace />
-            )
+            user
+              ? <NotesPage user={user} />
+              : <Navigate to="/login" replace />
           }
         />
+
         <Route path="/about" element={<AboutPage />} />
         <Route path="/contact" element={<ContactPage />} />
 

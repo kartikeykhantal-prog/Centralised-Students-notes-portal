@@ -139,6 +139,20 @@ export const api = {
   // Academic management
   getSemesters: () => request("/semesters"),
 
+  createSubject: (data) =>
+    request("/subjects", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data)
+    }),
+
+  updateSubject: (subjectId, data) =>
+    request(`/subjects/${encodeURIComponent(subjectId)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data)
+    }),
+
   uploadAuthorizedStudents: (formData) =>
     request("/admin/students/upload", {
       method: "POST",

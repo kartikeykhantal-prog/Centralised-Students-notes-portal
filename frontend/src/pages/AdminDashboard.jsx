@@ -134,6 +134,16 @@ export const AdminDashboard = ({ user }) => {
             Manage students <ArrowRight size={16} />
           </span>
         </Link>
+        <Link to="/subject-management"    className="quick-access-card">
+          <div className="quick-card-icon orange">
+            <BookOpen size={25} />
+          </div>
+          <h3>Subject Management</h3>
+          <p>Create subjects and assign them to one or multiple engineering branches.</p>
+          <span className="quick-card-link">
+            Manage subjects <ArrowRight size={16} />
+          </span>
+        </Link>
 
         <Link to="/branch-management" className="quick-access-card">
           <div className="quick-card-icon purple">

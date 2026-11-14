@@ -1,65 +1,75 @@
 
 import { useEffect, useState } from "react";
 import { SubjectCard } from "../components/SubjectCard";
-import { semesters } from "../data";
 import { api } from "../api";
 
 export const NotesPage = ({ user }) => {
-  const [selectedSemesterId, setSelectedSemesterId] = useState("semester2");
+  const [semesters, setSemesters] = useState([]);
+  const [selectedSemesterId, setSelectedSemesterId] = useState("");
   const [assignedSubjects, setAssignedSubjects] = useState([]);
-  const [loading, setLoading] = useState(user?.role === "teacher");
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    if (user?.role !== "teacher") {
-      setLoading(false);
-      return;
-    }
+  const isTeacher = user?.role === "teacher";
 
-    const loadAssignments = async () => {
+  useEffect(() => {
+    const loadSubjects = async () => {
       try {
         setLoading(true);
         setError("");
 
-        const response = await api.getTeacherAssignments();
+        const semesterResponse = await api.getSemesters();
 
-        setAssignedSubjects(
-          response.data?.assignedSubjects || []
+        const normalizedSemesters = (semesterResponse.data || []).map(
+          (semester) => ({
+            ...semester,
+            id: semester.id || `semester${semester.number}`,
+            subjects: (semester.subjects || []).map((subject) => ({
+              ...subject,
+              id: subject.subjectId || subject.id
+            }))
+          })
         );
+
+        setSemesters(normalizedSemesters);
+
+        if (normalizedSemesters.length > 0) {
+          setSelectedSemesterId(
+            normalizedSemesters.find((semester) => semester.number === 2)?.id ||
+            normalizedSemesters[0].id
+          );
+        }
+
+        if (isTeacher) {
+          const assignmentResponse = await api.getTeacherAssignments();
+          setAssignedSubjects(
+            assignmentResponse.data?.assignedSubjects || []
+          );
+        }
       } catch (err) {
-        setError(err.message || "Unable to load assigned subjects.");
+        setError(err.message || "Unable to load subjects.");
       } finally {
         setLoading(false);
       }
     };
 
-    loadAssignments();
-  }, [user?.role]);
-
-  const isTeacher = user?.role === "teacher";
-
-  const visibleSubjects = isTeacher
-    ? semesters.flatMap((semester) => semester.subjects).filter(
-        (subject) =>
-          assignedSubjects.some(
-            (assigned) =>
-              String(assigned.subjectId) === String(subject.id)
-          )
-      )
-    : semesters.flatMap((semester) => semester.subjects);
+    loadSubjects();
+  }, [isTeacher]);
 
   const selectedSemester = semesters.find(
     (semester) => semester.id === selectedSemesterId
   );
 
-  const subjectsToShow = isTeacher
-    ? visibleSubjects.filter((subject) =>
-        assignedSubjects.some(
-          (assigned) =>
-            String(assigned.subjectId) === String(subject.id)
+  const visibleSubjects = isTeacher
+    ? semesters
+        .flatMap((semester) => semester.subjects)
+        .filter((subject) =>
+          assignedSubjects.some(
+            (assigned) =>
+              String(assigned.subjectId) === String(subject.id)
+          )
         )
-      )
-    : selectedSemester.subjects;
+    : selectedSemester?.subjects || [];
 
   return (
     <section className="content-band notes-page-content">
@@ -67,9 +77,7 @@ export const NotesPage = ({ user }) => {
       <h1>Subject-wise modules</h1>
 
       {loading ? (
-        <div className="semester-empty">
-          Loading your assigned subjects...
-        </div>
+        <div className="semester-empty">Loading subjects...</div>
       ) : error ? (
         <div className="semester-empty">
           <strong>{error}</strong>
@@ -78,15 +86,12 @@ export const NotesPage = ({ user }) => {
         <>
           <div className="semester-heading">
             <span>Your assigned subjects</span>
-            <small>
-              {subjectsToShow.length} subject
-              {subjectsToShow.length === 1 ? "" : "s"}
-            </small>
+            <small>{visibleSubjects.length} subjects</small>
           </div>
 
-          {subjectsToShow.length > 0 ? (
+          {visibleSubjects.length > 0 ? (
             <div className="subject-grid">
-              {subjectsToShow.map((subject) => (
+              {visibleSubjects.map((subject) => (
                 <SubjectCard key={subject.id} subject={subject} />
               ))}
             </div>
@@ -94,7 +99,7 @@ export const NotesPage = ({ user }) => {
             <div className="semester-empty">
               <strong>No assigned subjects found</strong>
               <span>
-                Please contact the administrator to check your subject assignments.
+                Contact the administrator to check your subject assignments.
               </span>
             </div>
           )}
@@ -117,16 +122,13 @@ export const NotesPage = ({ user }) => {
           </div>
 
           <div className="semester-heading">
-            <span>{selectedSemester.title}</span>
-            <small>
-              {selectedSemester.subjects.length} subject
-              {selectedSemester.subjects.length === 1 ? "" : "s"}
-            </small>
+            <span>{selectedSemester?.title || "Subjects"}</span>
+            <small>{visibleSubjects.length} subjects</small>
           </div>
 
-          {selectedSemester.subjects.length > 0 ? (
+          {visibleSubjects.length > 0 ? (
             <div className="subject-grid">
-              {selectedSemester.subjects.map((subject) => (
+              {visibleSubjects.map((subject) => (
                 <SubjectCard key={subject.id} subject={subject} />
               ))}
             </div>
@@ -134,7 +136,7 @@ export const NotesPage = ({ user }) => {
             <div className="semester-empty">
               <strong>No subjects added yet</strong>
               <span>
-                This semester will appear here when its subjects are available.
+                Subjects assigned to your branch will appear here.
               </span>
             </div>
           )}

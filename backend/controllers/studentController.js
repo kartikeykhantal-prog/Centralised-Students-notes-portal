@@ -3,7 +3,7 @@ import mongoose from "mongoose";
 import ExcelJS from "exceljs";
 import { Readable } from "node:stream";
 
-import { AuthorizedStudent } from "../models.js";
+import { AuthorizedStudent, Branch } from "../models.js";
 import { ApiError } from "../utils/apiError.js";
 import { ApiResponse } from "../utils/apiResponse.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
@@ -87,17 +87,10 @@ const parseStudentRows = (worksheet) => {
     const admissionYear = Number(record.admissionyear);
     const currentSemester = Number(record.currentsemester);
 
-    if (!usn || !name) {
+    if (!usn || !name || !branch) {
       throw new ApiError(
         400,
-        `USN and name are required in row ${rowNumber}.`
-      );
-    }
-
-    if (!["CS", "IS"].includes(branch)) {
-      throw new ApiError(
-        400,
-        `Invalid branch in row ${rowNumber}. Use CS or IS.`
+        `USN, name and branch are required in row ${rowNumber}.`
       );
     }
 
@@ -182,8 +175,28 @@ const uploadAuthorizedStudents = asyncHandler(async (req, res) => {
     throw new ApiError(400, "The uploaded file has no worksheet.");
   }
 
-  // Validate every row before making database changes.
+  // Validate all rows before making database changes.
   const students = parseStudentRows(worksheet);
+
+  // Validate branch codes against active branches in MongoDB.
+  const activeBranches = await Branch.find({ isActive: true })
+    .select("code")
+    .lean();
+
+  const validBranchCodes = new Set(
+    activeBranches.map((branch) => branch.code.toUpperCase())
+  );
+
+  const invalidStudent = students.find(
+    (student) => !validBranchCodes.has(student.branch)
+  );
+
+  if (invalidStudent) {
+    throw new ApiError(
+      400,
+      `Invalid or inactive branch code: ${invalidStudent.branch}. Check Branch Management.`
+    );
+  }
 
   const session = await mongoose.startSession();
 
@@ -220,8 +233,7 @@ const uploadAuthorizedStudents = asyncHandler(async (req, res) => {
         { session, ordered: true }
       );
 
-      importedCount =
-        result.upsertedCount + result.modifiedCount;
+      importedCount = result.upsertedCount + result.modifiedCount;
 
       const records = await AuthorizedStudent.find({
         usn: { $in: students.map((student) => student.usn) }

@@ -1,3 +1,4 @@
+
 import bcrypt from "bcryptjs";
 
 import {
@@ -6,26 +7,36 @@ import {
   hashToken,
   verifyRefreshToken
 } from "../config/authentication.js";
+
 import {
   AuthorizedStudent,
+  Branch,
   RefreshToken,
   User
 } from "../models.js";
+
 import { ApiError } from "../utils/apiError.js";
 import { ApiResponse } from "../utils/apiResponse.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 
-const REFRESH_COOKIE_NAME = process.env.REFRESH_COOKIE_NAME || "refreshToken";
-const REFRESH_COOKIE_MAX_AGE = Number(process.env.REFRESH_COOKIE_MAX_AGE || 604800000);
+const REFRESH_COOKIE_NAME =
+  process.env.REFRESH_COOKIE_NAME || "refreshToken";
+
+const REFRESH_COOKIE_MAX_AGE = Number(
+  process.env.REFRESH_COOKIE_MAX_AGE || 604800000
+);
 
 const normalizeUsername = (username) => {
   if (typeof username !== "string") return "";
-
   return username.trim().toLowerCase();
 };
 
 const checkCredentials = (username, password) => {
-  if (!username || typeof password !== "string" || password.length === 0) {
+  if (
+    !username ||
+    typeof password !== "string" ||
+    password.length === 0
+  ) {
     throw new ApiError(400, "Username and password are required");
   }
 };
@@ -35,7 +46,6 @@ const setRefreshCookie = (res, token) => {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "strict",
-    // Cookie maxAge is measured in milliseconds.
     maxAge: REFRESH_COOKIE_MAX_AGE,
     path: "/"
   });
@@ -50,9 +60,10 @@ const clearRefreshCookie = (res) => {
 };
 
 const saveRefreshToken = async (user, refreshToken) => {
-  const expirationDate = new Date(Date.now() + REFRESH_COOKIE_MAX_AGE);
+  const expirationDate = new Date(
+    Date.now() + REFRESH_COOKIE_MAX_AGE
+  );
 
-  // Store only a hash so the original refresh token is not saved in the database.
   await RefreshToken.create({
     tokenHash: hashToken(refreshToken),
     userId: user.id,
@@ -66,7 +77,6 @@ const issueTokens = async (res, user) => {
   const accessToken = createAccessToken(user);
   const refreshToken = createRefreshToken(user);
 
-  // The refresh token is stored in a protected cookie; the access token goes to the client.
   await saveRefreshToken(user, refreshToken);
   setRefreshCookie(res, refreshToken);
 
@@ -81,9 +91,10 @@ const issueTokens = async (res, user) => {
 };
 
 const registerStudent = asyncHandler(async (req, res) => {
-  const usn = typeof req.body.usn === "string"
-    ? req.body.usn.trim().toUpperCase()
-    : "";
+  const usn =
+    typeof req.body.usn === "string"
+      ? req.body.usn.trim().toUpperCase()
+      : "";
 
   const password = req.body.password;
 
@@ -111,6 +122,19 @@ const registerStudent = asyncHandler(async (req, res) => {
     throw new ApiError(
       403,
       "Your USN is not authorized for registration. Contact the administrator."
+    );
+  }
+
+  // Verify that the student's branch exists and is active.
+  const branchExists = await Branch.findOne({
+    code: authorizedStudent.branch,
+    isActive: true
+  });
+
+  if (!branchExists) {
+    throw new ApiError(
+      403,
+      "Your branch is inactive or unavailable. Contact the administrator."
     );
   }
 
@@ -155,6 +179,7 @@ const loginUser = asyncHandler(async (req, res) => {
 
   // Admin credentials remain environment-based.
   const adminUsername = normalizeUsername(process.env.ADMIN_USERNAME);
+
   const isAdmin =
     username === adminUsername &&
     password === process.env.ADMIN_PASSWORD;
@@ -169,6 +194,7 @@ const loginUser = asyncHandler(async (req, res) => {
     };
   } else {
     const account = await User.findOne({ username });
+
     let passwordMatches = false;
 
     if (account) {
@@ -182,7 +208,7 @@ const loginUser = asyncHandler(async (req, res) => {
       throw new ApiError(401, "Invalid username or password");
     }
 
-    // Recheck student authorization at login.
+    // Recheck student authorization and branch status at login.
     if (account.role === "student") {
       const authorizedStudent = await AuthorizedStudent.findOne({
         usn: username.toUpperCase(),
@@ -193,6 +219,18 @@ const loginUser = asyncHandler(async (req, res) => {
         throw new ApiError(
           403,
           "Your student account is not currently authorized. Contact the administrator."
+        );
+      }
+
+      const branchExists = await Branch.findOne({
+        code: authorizedStudent.branch,
+        isActive: true
+      });
+
+      if (!branchExists) {
+        throw new ApiError(
+          403,
+          "Your branch is inactive or unavailable. Contact the administrator."
         );
       }
     }
@@ -213,11 +251,13 @@ const loginUser = asyncHandler(async (req, res) => {
 
 const refreshUserSession = asyncHandler(async (req, res) => {
   const refreshToken = req.cookies[REFRESH_COOKIE_NAME];
+
   if (!refreshToken) {
     throw new ApiError(401, "Refresh token is missing");
   }
 
   let tokenPayload;
+
   try {
     tokenPayload = verifyRefreshToken(refreshToken);
   } catch {
@@ -225,10 +265,13 @@ const refreshUserSession = asyncHandler(async (req, res) => {
   }
 
   const tokenHash = hashToken(refreshToken);
+
   const savedToken = await RefreshToken.findOne({ tokenHash });
-  const tokenIsInvalid = !savedToken
-    || savedToken.revokedAt
-    || savedToken.expiresAt < new Date();
+
+  const tokenIsInvalid =
+    !savedToken ||
+    savedToken.revokedAt ||
+    savedToken.expiresAt < new Date();
 
   if (tokenIsInvalid) {
     throw new ApiError(401, "Refresh token is invalid or expired");
@@ -243,12 +286,15 @@ const refreshUserSession = asyncHandler(async (req, res) => {
     username: savedToken.username,
     role: savedToken.role
   };
+
   const tokens = await issueTokens(res, user);
 
-  res.status(200).json(new ApiResponse(200, tokens, "Token refreshed"));
+  res.status(200).json(
+    new ApiResponse(200, tokens, "Token refreshed")
+  );
 });
 
-const checkAdminStatus = asyncHandler((req, res) => {
+const checkAdminStatus = asyncHandler(async (req, res) => {
   const isAdmin = req.auth.role === "admin";
 
   res.json({
@@ -262,6 +308,7 @@ const logoutUser = asyncHandler(async (req, res) => {
 
   if (refreshToken) {
     const tokenHash = hashToken(refreshToken);
+
     await RefreshToken.updateOne(
       { tokenHash },
       { $set: { revokedAt: new Date() } }
@@ -269,7 +316,10 @@ const logoutUser = asyncHandler(async (req, res) => {
   }
 
   clearRefreshCookie(res);
-  res.status(200).json(new ApiResponse(200, null, "Logout successful"));
+
+  res.status(200).json(
+    new ApiResponse(200, null, "Logout successful")
+  );
 });
 
 export {

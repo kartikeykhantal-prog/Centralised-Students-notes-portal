@@ -18,6 +18,11 @@ const notesSchema = new mongoose.Schema({
   subject: { type: String, required: true },
   semester: { type: Number },
   subjectCode: { type: String, uppercase: true, trim: true },
+  branchCode: {
+    type: String,
+    uppercase: true,
+    trim: true
+  },
   moduleNumber: { type: Number },
   materialType: {
     type: String,
@@ -36,7 +41,7 @@ const userSchema = new mongoose.Schema({
     trim: true,
     lowercase: true
   },
-    name: {
+  name: {
     type: String,
     trim: true
   },
@@ -48,7 +53,8 @@ const userSchema = new mongoose.Schema({
   },
   branch: {
     type: String,
-    enum: ["CS", "IS"],
+    uppercase: true,
+    trim: true,
     required: function () {
       return this.role === "student";
     }
@@ -88,7 +94,8 @@ const authorizedStudentSchema = new mongoose.Schema({
   branch: {
     type: String,
     required: true,
-    enum: ["CS", "IS"]
+    uppercase: true,
+    trim: true
   },
   admissionYear: {
     type: Number,
@@ -109,6 +116,7 @@ const authorizedStudentSchema = new mongoose.Schema({
     default: Date.now
   }
 });
+
 const branchSchema = new mongoose.Schema({
   name: {
     type: String,
@@ -129,49 +137,105 @@ const branchSchema = new mongoose.Schema({
 }, { timestamps: true });
 
 const semesterSchema = new mongoose.Schema({
-  number: { type: Number, required: true, unique: true, min: 1, max: 8 },
-  title: { type: String, required: true, trim: true },
-  isActive: { type: Boolean, default: true }
+  number: {
+    type: Number,
+    required: true,
+    unique: true,
+    min: 1,
+    max: 8
+  },
+  title: {
+    type: String,
+    required: true,
+    trim: true
+  },
+  isActive: {
+    type: Boolean,
+    default: true
+  }
 });
 
 const subjectSchema = new mongoose.Schema({
-  subjectId: { type: String, required: true, unique: true, trim: true },
+  subjectId: {
+    type: String,
+    required: true,
+    unique: true,
+    trim: true
+  },
   subjectCode: {
     type: String,
     required: true,
     uppercase: true,
     trim: true
   },
-  title: { type: String, required: true, trim: true },
+  title: {
+    type: String,
+    required: true,
+    trim: true
+  },
+  // Retained for backward compatibility with existing subjects.
   branch: {
     type: String,
-    enum: ["CS", "IS"],
+    uppercase: true,
+    trim: true,
     required: false
   },
-  semester: { type: Number, required: true, min: 1, max: 8 },
-  isActive: { type: Boolean, default: true }
+  // A subject can be shared by multiple branches.
+  branchCodes: {
+    type: [String],
+    default: []
+  },
+  semester: {
+    type: Number,
+    required: true,
+    min: 1,
+    max: 8
+  },
+  isActive: {
+    type: Boolean,
+    default: true
+  }
 });
 
 const refreshTokenSchema = new mongoose.Schema({
-  tokenHash: { type: String, required: true, unique: true },
-  userId: { type: String, required: true },
-  username: { type: String, required: true },
+  tokenHash: {
+    type: String,
+    required: true,
+    unique: true
+  },
+  userId: {
+    type: String,
+    required: true
+  },
+  username: {
+    type: String,
+    required: true
+  },
   role: {
     type: String,
     enum: ["student", "teacher", "superadmin", "admin"],
     required: true
   },
-  expiresAt: { type: Date, required: true, index: { expires: 0 } },
-  revokedAt: { type: Date, default: null }
+  expiresAt: {
+    type: Date,
+    required: true,
+    index: { expires: 0 }
+  },
+  revokedAt: {
+    type: Date,
+    default: null
+  }
 });
 
 const Contact = mongoose.model("Contact", contactSchema);
 const Note = mongoose.model("Note", notesSchema);
 const User = mongoose.model("User", userSchema);
+
 const AuthorizedStudent = mongoose.model(
   "AuthorizedStudent",
   authorizedStudentSchema
 );
+
 const RefreshToken = mongoose.model("RefreshToken", refreshTokenSchema);
 const Semester = mongoose.model("Semester", semesterSchema);
 const Subject = mongoose.model("Subject", subjectSchema);
