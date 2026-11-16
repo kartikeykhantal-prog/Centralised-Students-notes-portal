@@ -152,7 +152,8 @@ export const api = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(data)
     }),
-
+  getAuthorizedStudents: () =>
+  request("/admin/students"),
   uploadAuthorizedStudents: (formData) =>
     request("/admin/students/upload", {
       method: "POST",

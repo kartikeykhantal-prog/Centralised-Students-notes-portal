@@ -265,4 +265,21 @@ const uploadAuthorizedStudents = asyncHandler(async (req, res) => {
   );
 });
 
-export { uploadAuthorizedStudents };
+
+
+const getAuthorizedStudents = asyncHandler(async (req, res) => {
+  const students = await AuthorizedStudent.find({})
+    .select("usn name branch admissionYear currentSemester isAuthorized")
+    .sort({ branch: 1, usn: 1 })
+    .lean();
+    console.log("Student roster fetched from MongoDB:", students.length);
+
+  return res.status(200).json(
+    new ApiResponse(200, {
+      totalStudents: students.length,
+      students
+    }, "Student roster fetched successfully.")
+  );
+});
+
+export { uploadAuthorizedStudents, getAuthorizedStudents };
