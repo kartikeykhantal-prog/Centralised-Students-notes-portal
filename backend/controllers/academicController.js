@@ -5,102 +5,249 @@ import { ApiError } from "../utils/apiError.js";
 import { ApiResponse } from "../utils/apiResponse.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 
-// Validate branch codes against active branches.
-// Empty arrays are allowed for legacy subjects that are not yet assigned.
 const validateBranchCodes = async (branchCodes) => {
-  if (!Array.isArray(branchCodes)) {
-    throw new ApiError(400, "Branch codes must be an array");
+  if (!Array.isArray(branchCodes) || branchCodes.length !== 1) {
+    throw new ApiError(400, "Select exactly one branch for this subject");
   }
 
-  const codes = [
-    ...new Set(
-      branchCodes
-        .filter((code) => typeof code === "string")
-        .map((code) => code.trim().toUpperCase())
-    )
-  ];
+  const code = typeof branchCodes[0] === "string"
+    ? branchCodes[0].trim().toUpperCase()
+    : "";
 
-  if (codes.length !== branchCodes.length) {
-    throw new ApiError(400, "Invalid or duplicate branch codes");
+  if (!/^[A-Z0-9_-]{2,15}$/.test(code)) {
+    throw new ApiError(400, "Invalid branch code");
   }
 
-  if (codes.some((code) => !/^[A-Z0-9_-]{2,15}$/.test(code))) {
-    throw new ApiError(400, "One or more branch codes are invalid");
+  if (!await Branch.exists({ code, isActive: true })) {
+    throw new ApiError(400, "Selected branch is inactive or unavailable");
   }
 
-  if (codes.length > 0) {
-    const activeBranches = await Branch.find({
-      code: { $in: codes },
-      isActive: true
-    }).distinct("code");
+  return [code];
+};
 
-    if (activeBranches.length !== codes.length) {
-      throw new ApiError(
-        400,
-        "One or more selected branches are inactive or unavailable"
-      );
+const subjectBranchCodes = (subject) =>
+  subject.branchCodes?.length
+    ? subject.branchCodes.map((code) => String(code).toUpperCase())
+    : subject.branch
+      ? [String(subject.branch).toUpperCase()]
+      : [];
+
+const normalizeAssignments = (assignments) => {
+  const result = new Map();
+
+  for (const assignment of assignments) {
+    const semester = Number(assignment.semester);
+
+    if (!result.has(semester)) {
+      result.set(semester, new Map());
+    }
+
+    for (const branch of assignment.branches || []) {
+      const branchCode = String(branch.branchCode || "").trim().toUpperCase();
+
+      if (!result.get(semester).has(branchCode)) {
+        result.get(semester).set(branchCode, new Set());
+      }
+
+      for (const subjectId of branch.subjects || []) {
+        result.get(semester).get(branchCode).add(String(subjectId).trim());
+      }
     }
   }
 
-  return codes;
+  return [...result.entries()].map(([semester, branches]) => ({
+    semester,
+    branches: [...branches.entries()].map(([branchCode, subjects]) => ({
+      branchCode,
+      subjects: [...subjects]
+    }))
+  }));
+};
+
+const validateTeacherAssignments = async (input) => {
+  if (!Array.isArray(input)) {
+    throw new ApiError(400, "Teaching assignments must be an array");
+  }
+
+  const assignments = normalizeAssignments(input);
+
+  for (const assignment of assignments) {
+    if (
+      !Number.isInteger(assignment.semester) ||
+      assignment.semester < 1 ||
+      assignment.semester > 8
+    ) {
+      throw new ApiError(400, "Invalid semester assignment");
+    }
+
+    if (!await Semester.exists({
+      number: assignment.semester,
+      isActive: true
+    })) {
+      throw new ApiError(400, `Semester ${assignment.semester} is unavailable`);
+    }
+
+    for (const branch of assignment.branches) {
+      if (!/^[A-Z0-9_-]{2,15}$/.test(branch.branchCode)) {
+        throw new ApiError(400, "Invalid branch assignment");
+      }
+
+      if (!await Branch.exists({
+        code: branch.branchCode,
+        isActive: true
+      })) {
+        throw new ApiError(400, `Branch ${branch.branchCode} is unavailable`);
+      }
+
+      if (!branch.subjects.length) {
+        throw new ApiError(400, `Select at least one subject for ${branch.branchCode}`);
+      }
+
+      const subjects = await Subject.find({
+        subjectId: { $in: branch.subjects },
+        semester: assignment.semester,
+        isActive: true
+      }).lean();
+
+      if (subjects.length !== branch.subjects.length) {
+        throw new ApiError(
+          400,
+          "One or more selected subjects are inactive or belong to another semester"
+        );
+      }
+
+      for (const subject of subjects) {
+        if (!subjectBranchCodes(subject).includes(branch.branchCode)) {
+          throw new ApiError(
+            400,
+            `${subject.title} does not belong to branch ${branch.branchCode}`
+          );
+        }
+      }
+    }
+  }
+
+  return assignments;
+};
+
+const flattenAssignments = (assignments) => {
+  const semesters = [...new Set(
+    assignments.map((item) => Number(item.semester))
+  )];
+
+  const subjects = [...new Set(
+    assignments.flatMap((item) =>
+      (item.branches || []).flatMap((branch) => branch.subjects || [])
+    )
+  )];
+
+  return {
+    assignedSemesters: semesters,
+    assignedSubjects: subjects
+  };
+};
+
+const getEffectiveAssignments = async (teacher) => {
+  if (teacher.teachingAssignments?.length) {
+    return teacher.teachingAssignments;
+  }
+
+  const subjectIds = (teacher.assignedSubjects || []).map(String);
+  if (!subjectIds.length) return [];
+
+  const subjects = await Subject.find({
+    subjectId: { $in: subjectIds },
+    isActive: true
+  }).lean();
+
+  const grouped = new Map();
+
+  for (const subject of subjects) {
+    for (const branchCode of subjectBranchCodes(subject)) {
+      const key = `${subject.semester}-${branchCode}`;
+
+      if (!grouped.has(key)) {
+        grouped.set(key, {
+          semester: Number(subject.semester),
+          branches: [{ branchCode, subjects: [] }]
+        });
+      }
+
+      grouped.get(key).branches[0].subjects.push(subject.subjectId);
+    }
+  }
+
+  return [...grouped.values()];
 };
 
 const getSemesters = asyncHandler(async (req, res) => {
-  const semesters = await Semester.find({
-    isActive: true
-  })
+  let semesters = await Semester.find({ isActive: true })
     .sort({ number: 1 })
     .lean();
 
   let subjectFilter = { isActive: true };
 
   if (req.auth.role === "student") {
-    // Always use the student's saved branch, not a branch supplied by the client.
     const student = await User.findById(req.auth.sub)
-      .select("branch role")
+      .select("branch role currentSemester")
       .lean();
 
     if (!student || student.role !== "student" || !student.branch) {
-      throw new ApiError(
-        403,
-        "Your account does not have a branch assigned. Contact the administrator."
-      );
+      throw new ApiError(403, "Your account does not have a branch assigned. Contact the administrator.");
     }
 
-    const branch = student.branch.toUpperCase();
+    const branch = student.branch.trim().toUpperCase();
+    const currentSemester = Number(student.currentSemester);
 
-    const activeBranch = await Branch.exists({
-      code: branch,
-      isActive: true
-    });
-
-    if (!activeBranch) {
-      throw new ApiError(
-        403,
-        "Your branch is inactive or unavailable. Contact the administrator."
-      );
+    if (!Number.isInteger(currentSemester) || currentSemester < 1 || currentSemester > 8) {
+      throw new ApiError(403, "Your current semester is not configured. Contact the administrator.");
     }
 
-    subjectFilter.$or = [
-      { branchCodes: branch },
-      { branch: branch }
-    ];
+    if (!await Branch.exists({ code: branch, isActive: true })) {
+      throw new ApiError(403, "Your branch is inactive or unavailable. Contact the administrator.");
+    }
+
+    const firstSemester = Math.floor((currentSemester - 1) / 2) * 2 + 1;
+    const academicYearSemesters = [firstSemester, firstSemester + 1];
+
+    semesters = semesters.filter((item) =>
+      academicYearSemesters.includes(Number(item.number))
+    );
+
+    subjectFilter.semester = { $in: academicYearSemesters };
+    subjectFilter.$and = [{
+      $or: [
+        { branchCodes: [branch] },
+        {
+          $and: [
+            { branch },
+            {
+              $or: [
+                { branchCodes: { $exists: false } },
+                { branchCodes: { $size: 0 } }
+              ]
+            }
+          ]
+        }
+      ]
+    }];
   } else if (req.auth.role === "teacher") {
-    // Teachers only receive subjects assigned to their account.
     const teacher = await User.findById(req.auth.sub)
-      .select("role assignedSubjects")
+      .select("role assignedSubjects teachingAssignments")
       .lean();
 
     if (!teacher || teacher.role !== "teacher") {
       throw new ApiError(403, "Teacher account is unavailable");
     }
 
-    subjectFilter.subjectId = {
-      $in: teacher.assignedSubjects || []
-    };
+    const assignments = await getEffectiveAssignments(teacher);
+    const ids = assignments.flatMap((item) =>
+      (item.branches || []).flatMap((branch) => branch.subjects || [])
+    );
+
+    subjectFilter.subjectId = { $in: [...new Set(ids)] };
   }
 
-  // Admins can see all active subjects, including unassigned legacy subjects.
   const subjects = await Subject.find(subjectFilter)
     .sort({ title: 1 })
     .lean();
@@ -108,70 +255,40 @@ const getSemesters = asyncHandler(async (req, res) => {
   const data = semesters.map((semester) => ({
     ...semester,
     subjects: subjects.filter(
-      (subject) => subject.semester === semester.number
+      (subject) => Number(subject.semester) === Number(semester.number)
     )
   }));
 
-  res.status(200).json(
-    new ApiResponse(200, data, "Academic data fetched")
-  );
+  res.status(200).json(new ApiResponse(200, data, "Academic data fetched"));
 });
 
 const createSemester = asyncHandler(async (req, res) => {
   const number = Number(req.body.number);
-  const title =
-    typeof req.body.title === "string"
-      ? req.body.title.trim()
-      : "";
+  const title = typeof req.body.title === "string" ? req.body.title.trim() : "";
 
-  if (
-    !Number.isInteger(number) ||
-    number < 1 ||
-    number > 8 ||
-    !title
-  ) {
-    throw new ApiError(
-      400,
-      "A valid semester number (1–8) and title are required"
-    );
+  if (!Number.isInteger(number) || number < 1 || number > 8 || !title) {
+    throw new ApiError(400, "A valid semester number (1–8) and title are required");
   }
 
-  const existing = await Semester.findOne({ number });
-
-  if (existing) {
+  if (await Semester.findOne({ number })) {
     throw new ApiError(409, "Semester already exists");
   }
 
-  const semester = await Semester.create({
-    number,
-    title,
-    isActive: true
-  });
-
-  res.status(201).json(
-    new ApiResponse(201, semester, "Semester created")
-  );
+  const semester = await Semester.create({ number, title, isActive: true });
+  res.status(201).json(new ApiResponse(201, semester, "Semester created"));
 });
 
 const updateSemester = asyncHandler(async (req, res) => {
   const number = Number(req.params.number);
   const updates = {};
 
-  if (
-    !Number.isInteger(number) ||
-    number < 1 ||
-    number > 8
-  ) {
+  if (!Number.isInteger(number) || number < 1 || number > 8) {
     throw new ApiError(400, "Invalid semester number");
   }
 
   if (typeof req.body.title === "string") {
     const title = req.body.title.trim();
-
-    if (!title) {
-      throw new ApiError(400, "Semester title cannot be empty");
-    }
-
+    if (!title) throw new ApiError(400, "Semester title cannot be empty");
     updates.title = title;
   }
 
@@ -179,7 +296,7 @@ const updateSemester = asyncHandler(async (req, res) => {
     updates.isActive = req.body.isActive;
   }
 
-  if (Object.keys(updates).length === 0) {
+  if (!Object.keys(updates).length) {
     throw new ApiError(400, "No valid semester updates provided");
   }
 
@@ -189,31 +306,15 @@ const updateSemester = asyncHandler(async (req, res) => {
     { new: true, runValidators: true }
   );
 
-  if (!semester) {
-    throw new ApiError(404, "Semester not found");
-  }
+  if (!semester) throw new ApiError(404, "Semester not found");
 
-  res.status(200).json(
-    new ApiResponse(200, semester, "Semester updated")
-  );
+  res.status(200).json(new ApiResponse(200, semester, "Semester updated"));
 });
 
 const createSubject = asyncHandler(async (req, res) => {
-  const subjectId =
-    typeof req.body.subjectId === "string"
-      ? req.body.subjectId.trim()
-      : "";
-
-  const subjectCode =
-    typeof req.body.subjectCode === "string"
-      ? req.body.subjectCode.trim().toUpperCase()
-      : "";
-
-  const title =
-    typeof req.body.title === "string"
-      ? req.body.title.trim()
-      : "";
-
+  const subjectId = typeof req.body.subjectId === "string" ? req.body.subjectId.trim() : "";
+  const subjectCode = typeof req.body.subjectCode === "string" ? req.body.subjectCode.trim().toUpperCase() : "";
+  const title = typeof req.body.title === "string" ? req.body.title.trim() : "";
   const semester = Number(req.body.semester);
 
   if (
@@ -224,35 +325,18 @@ const createSubject = asyncHandler(async (req, res) => {
     semester < 1 ||
     semester > 8
   ) {
-    throw new ApiError(
-      400,
-      "Valid subject ID, code, title and semester are required"
-    );
+    throw new ApiError(400, "Valid subject ID, code, title and semester are required");
   }
 
-  const semesterExists = await Semester.exists({
-    number: semester,
-    isActive: true
-  });
-
-  if (!semesterExists) {
+  if (!await Semester.exists({ number: semester, isActive: true })) {
     throw new ApiError(400, "Selected semester is unavailable");
   }
 
-  const duplicate = await Subject.findOne({
-    $or: [{ subjectId }, { subjectCode }]
-  });
-
-  if (duplicate) {
-    throw new ApiError(
-      409,
-      "Subject ID or subject code already exists"
-    );
+  if (await Subject.findOne({ $or: [{ subjectId }, { subjectCode }] })) {
+    throw new ApiError(409, "Subject ID or subject code already exists");
   }
 
-  const branchCodes = await validateBranchCodes(
-    req.body.branchCodes ?? []
-  );
+  const branchCodes = await validateBranchCodes(req.body.branchCodes ?? []);
 
   const subject = await Subject.create({
     subjectId,
@@ -263,9 +347,7 @@ const createSubject = asyncHandler(async (req, res) => {
     isActive: true
   });
 
-  res.status(201).json(
-    new ApiResponse(201, subject, "Subject created")
-  );
+  res.status(201).json(new ApiResponse(201, subject, "Subject created"));
 });
 
 const updateSubject = asyncHandler(async (req, res) => {
@@ -274,67 +356,40 @@ const updateSubject = asyncHandler(async (req, res) => {
 
   if (typeof req.body.subjectCode === "string") {
     const subjectCode = req.body.subjectCode.trim().toUpperCase();
+    if (!subjectCode) throw new ApiError(400, "Subject code cannot be empty");
 
-    if (!subjectCode) {
-      throw new ApiError(400, "Subject code cannot be empty");
-    }
-
-    const duplicate = await Subject.findOne({
-      subjectCode,
-      subjectId: { $ne: subjectId }
-    });
-
-    if (duplicate) {
+    if (await Subject.findOne({ subjectCode, subjectId: { $ne: subjectId } })) {
       throw new ApiError(409, "Subject code already exists");
     }
-
     updates.subjectCode = subjectCode;
   }
 
   if (typeof req.body.title === "string") {
     const title = req.body.title.trim();
-
-    if (!title) {
-      throw new ApiError(400, "Subject title cannot be empty");
-    }
-
+    if (!title) throw new ApiError(400, "Subject title cannot be empty");
     updates.title = title;
   }
 
   if (req.body.semester !== undefined) {
     const semester = Number(req.body.semester);
-
-    if (
-      !Number.isInteger(semester) ||
-      semester < 1 ||
-      semester > 8
-    ) {
+    if (!Number.isInteger(semester) || semester < 1 || semester > 8) {
       throw new ApiError(400, "Invalid semester number");
     }
-
-    const semesterExists = await Semester.exists({
-      number: semester,
-      isActive: true
-    });
-
-    if (!semesterExists) {
+    if (!await Semester.exists({ number: semester, isActive: true })) {
       throw new ApiError(400, "Selected semester is unavailable");
     }
-
     updates.semester = semester;
   }
 
   if (req.body.branchCodes !== undefined) {
-    updates.branchCodes = await validateBranchCodes(
-      req.body.branchCodes
-    );
+    updates.branchCodes = await validateBranchCodes(req.body.branchCodes);
   }
 
   if (typeof req.body.isActive === "boolean") {
     updates.isActive = req.body.isActive;
   }
 
-  if (Object.keys(updates).length === 0) {
+  if (!Object.keys(updates).length) {
     throw new ApiError(400, "No valid subject updates provided");
   }
 
@@ -344,138 +399,51 @@ const updateSubject = asyncHandler(async (req, res) => {
     { new: true, runValidators: true }
   );
 
-  if (!subject) {
-    throw new ApiError(404, "Subject not found");
-  }
+  if (!subject) throw new ApiError(404, "Subject not found");
 
-  res.status(200).json(
-    new ApiResponse(200, subject, "Subject updated")
-  );
+  res.status(200).json(new ApiResponse(200, subject, "Subject updated"));
 });
 
-const validateTeacherAssignments = async (
-  assignedSemesters,
-  assignedSubjects
-) => {
-  if (
-    !Array.isArray(assignedSemesters) ||
-    !Array.isArray(assignedSubjects)
-  ) {
-    throw new ApiError(
-      400,
-      "Semester and subject assignments must be arrays"
-    );
-  }
-
-  const semesters = [
-    ...new Set(assignedSemesters.map(Number))
-  ];
-
-  const subjects = [
-    ...new Set(
-      assignedSubjects.map((id) => String(id).trim())
-    )
-  ];
-
-  if (
-    semesters.some(
-      (number) =>
-        !Number.isInteger(number) ||
-        number < 1 ||
-        number > 8
-    )
-  ) {
-    throw new ApiError(400, "Invalid semester assignment");
-  }
-
-  const validSemesters = await Semester.find({
-    number: { $in: semesters },
-    isActive: true
-  }).distinct("number");
-
-  if (validSemesters.length !== semesters.length) {
-    throw new ApiError(
-      400,
-      "One or more assigned semesters are unavailable"
-    );
-  }
-
-  const validSubjects = await Subject.find({
-    subjectId: { $in: subjects },
-    isActive: true
-  }).distinct("subjectId");
-
-  if (validSubjects.length !== subjects.length) {
-    throw new ApiError(
-      400,
-      "One or more assigned subjects are unavailable"
-    );
-  }
-
-  return {
-    assignedSemesters: semesters,
-    assignedSubjects: subjects
-  };
-};
-
 const createTeacher = asyncHandler(async (req, res) => {
-  const username =
-    typeof req.body.username === "string"
-      ? req.body.username.trim().toLowerCase()
-      : "";
-
-  const password =
-    typeof req.body.password === "string"
-      ? req.body.password
-      : "";
+  const username = typeof req.body.username === "string"
+    ? req.body.username.trim().toLowerCase()
+    : "";
+  const name = typeof req.body.name === "string" ? req.body.name.trim() : "";
+  const password = typeof req.body.password === "string" ? req.body.password : "";
 
   if (!/^[a-z0-9._-]{3,30}$/.test(username)) {
-    throw new ApiError(
-      400,
-      "Username must be 3–30 characters and contain only letters, numbers, dots, underscores or hyphens"
-    );
+    throw new ApiError(400, "Username must be 3–30 characters and contain only letters, numbers, dots, underscores or hyphens");
   }
 
-  if (password.length < 8) {
-    throw new ApiError(
-      400,
-      "Password must contain at least 8 characters"
-    );
-  }
+  if (!name) throw new ApiError(400, "Teacher name is required");
+  if (password.length < 8) throw new ApiError(400, "Password must contain at least 8 characters");
+  if (await User.findOne({ username })) throw new ApiError(409, "Username already exists");
 
-  const existingTeacher = await User.findOne({ username });
-
-  if (existingTeacher) {
-    throw new ApiError(409, "Username already exists");
-  }
-
-  const assignments = await validateTeacherAssignments(
-    req.body.assignedSemesters ?? [],
-    req.body.assignedSubjects ?? []
+  const teachingAssignments = await validateTeacherAssignments(
+    req.body.teachingAssignments ?? []
   );
 
+  const legacy = flattenAssignments(teachingAssignments);
   const passwordHash = await bcrypt.hash(password, 12);
 
   const teacher = await User.create({
     username,
+    name,
     passwordHash,
     role: "teacher",
-    ...assignments
+    teachingAssignments,
+    ...legacy
   });
 
-  res.status(201).json(
-    new ApiResponse(
-      201,
-      {
-        id: teacher._id,
-        username: teacher.username,
-        role: teacher.role,
-        assignedSemesters: teacher.assignedSemesters,
-        assignedSubjects: teacher.assignedSubjects
-      },
-      "Teacher created successfully"
-    )
-  );
+  res.status(201).json(new ApiResponse(201, {
+    id: teacher._id,
+    username: teacher.username,
+    name: teacher.name,
+    role: teacher.role,
+    teachingAssignments: teacher.teachingAssignments,
+    assignedSemesters: teacher.assignedSemesters,
+    assignedSubjects: teacher.assignedSubjects
+  }, "Teacher created successfully"));
 });
 
 const updateTeacherAssignments = asyncHandler(async (req, res) => {
@@ -484,103 +452,101 @@ const updateTeacherAssignments = asyncHandler(async (req, res) => {
     role: "teacher"
   });
 
-  if (!teacher) {
-    throw new ApiError(404, "Teacher not found");
-  }
+  if (!teacher) throw new ApiError(404, "Teacher not found");
 
-  const assignments = await validateTeacherAssignments(
-    req.body.assignedSemesters,
-    req.body.assignedSubjects
+  const teachingAssignments = await validateTeacherAssignments(
+    req.body.teachingAssignments
   );
 
-  teacher.assignedSemesters = assignments.assignedSemesters;
-  teacher.assignedSubjects = assignments.assignedSubjects;
+  const legacy = flattenAssignments(teachingAssignments);
+
+  teacher.teachingAssignments = teachingAssignments;
+  teacher.assignedSemesters = legacy.assignedSemesters;
+  teacher.assignedSubjects = legacy.assignedSubjects;
 
   await teacher.save();
 
-  res.status(200).json(
-    new ApiResponse(
-      200,
-      {
-        id: teacher._id,
-        username: teacher.username,
-        assignedSemesters: teacher.assignedSemesters,
-        assignedSubjects: teacher.assignedSubjects
-      },
-      "Teacher assignments updated successfully"
-    )
-  );
+  res.status(200).json(new ApiResponse(200, {
+    id: teacher._id,
+    username: teacher.username,
+    name: teacher.name,
+    teachingAssignments: teacher.teachingAssignments,
+    assignedSemesters: teacher.assignedSemesters,
+    assignedSubjects: teacher.assignedSubjects
+  }, "Teacher assignments updated successfully"));
 });
 
 const getAllTeachers = asyncHandler(async (req, res) => {
   const teachers = await User.find({ role: "teacher" })
-    .select("_id username assignedSemesters assignedSubjects createdAt")
+    .select("_id username name assignedSemesters assignedSubjects teachingAssignments createdAt")
     .sort({ createdAt: -1 })
     .lean();
 
-  const subjects = await Subject.find({
-    subjectId: {
-      $in: teachers.flatMap(
-        (teacher) => teacher.assignedSubjects || []
-      )
-    }
-  })
-    .select("subjectId subjectCode title semester branchCodes")
+  const effective = await Promise.all(
+    teachers.map(async (teacher) => ({
+      teacher,
+      assignments: await getEffectiveAssignments(teacher)
+    }))
+  );
+
+  const subjectIds = [...new Set(effective.flatMap(({ assignments }) =>
+    assignments.flatMap((item) =>
+      (item.branches || []).flatMap((branch) => branch.subjects || [])
+    )
+  ))];
+
+  const subjects = await Subject.find({ subjectId: { $in: subjectIds } })
+    .select("subjectId subjectCode title semester branchCodes branch")
     .lean();
 
-  const subjectMap = new Map(
-    subjects.map((subject) => [
-      subject.subjectId,
-      subject
-    ])
-  );
+  const subjectMap = new Map(subjects.map((subject) => [
+    subject.subjectId,
+    subject
+  ]));
 
-  const data = teachers.map((teacher) => ({
-    id: teacher._id,
-    username: teacher.username,
-    assignedSemesters: teacher.assignedSemesters || [],
-    assignedSubjects: (teacher.assignedSubjects || [])
-      .map((id) => subjectMap.get(id))
-      .filter(Boolean),
-    createdAt: teacher.createdAt
-  }));
+  const data = effective.map(({ teacher, assignments }) => {
+    const legacy = flattenAssignments(assignments);
 
-  res.status(200).json(
-    new ApiResponse(200, data, "Teachers fetched successfully")
-  );
+    return {
+      id: teacher._id,
+      username: teacher.username,
+      name: teacher.name || "",
+      teachingAssignments: assignments,
+      assignedSemesters: legacy.assignedSemesters.length
+        ? legacy.assignedSemesters
+        : teacher.assignedSemesters || [],
+      assignedSubjects: legacy.assignedSubjects
+        .map((id) => subjectMap.get(id))
+        .filter(Boolean),
+      createdAt: teacher.createdAt
+    };
+  });
+
+  res.status(200).json(new ApiResponse(200, data, "Teachers fetched successfully"));
 });
 
 const getTeacherAssignments = asyncHandler(async (req, res) => {
   const teacher = await User.findById(req.auth.sub)
-    .select("username assignedSemesters assignedSubjects")
+    .select("username name assignedSemesters assignedSubjects teachingAssignments")
     .lean();
 
-  if (!teacher) {
-    throw new ApiError(404, "Teacher not found");
-  }
+  if (!teacher) throw new ApiError(404, "Teacher not found");
 
-  const semesterNumbers = teacher.assignedSemesters || [];
+  const teachingAssignments = await getEffectiveAssignments(teacher);
+  const legacy = flattenAssignments(teachingAssignments);
 
   const subjects = await Subject.find({
     isActive: true,
-    subjectId: {
-      $in: teacher.assignedSubjects || []
-    }
-  })
-    .sort({ semester: 1, title: 1 })
-    .lean();
+    subjectId: { $in: legacy.assignedSubjects }
+  }).sort({ semester: 1, title: 1 }).lean();
 
-  res.status(200).json(
-    new ApiResponse(
-      200,
-      {
-        username: teacher.username,
-        assignedSemesters: semesterNumbers,
-        assignedSubjects: subjects
-      },
-      "Teacher assignments fetched"
-    )
-  );
+  res.status(200).json(new ApiResponse(200, {
+    username: teacher.username,
+    name: teacher.name || teacher.username,
+    teachingAssignments,
+    assignedSemesters: legacy.assignedSemesters,
+    assignedSubjects: subjects
+  }, "Teacher assignments fetched"));
 });
 
 export {

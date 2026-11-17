@@ -384,18 +384,24 @@ const generateGeminiImage = async (prompt, subjectTitle = "Study visual") => {
   return makePlaceholderVisual(prompt, subjectTitle);
 };
 
-const generateImage = async ({ subject, prompt }) => {
+const generateImage = async ({ subject, subjectTitle, prompt }) => {
   if (AI_PROVIDER !== "gemini") {
-    throw new AIServiceError("Image generation currently requires AI_PROVIDER=gemini", 503);
+    throw new AIServiceError(
+      "Image generation currently requires AI_PROVIDER=gemini",
+      503
+    );
   }
+
   if (!process.env.GEMINI_API_KEY) {
     throw new AIServiceError("GEMINI_API_KEY is not configured", 503);
   }
 
-  const imagePrompt = `Educational study illustration for ${SUBJECT_NAMES[subject]}. `
-    + `Create a clean, accurate, student-friendly diagram or visual about: ${prompt.trim().slice(0, 500)}. `
-    + "Use readable labels, high contrast, and no decorative text paragraphs.";
-  return generateGeminiImage(imagePrompt);
+  const imagePrompt =
+    `Educational study illustration for ${subjectTitle || subject}. ` +
+    `Create a clean, accurate, student-friendly diagram or visual about: ${prompt.trim().slice(0, 500)}. ` +
+    "Use readable labels, high contrast, and no decorative text paragraphs.";
+
+  return generateGeminiImage(imagePrompt, subjectTitle || subject);
 };
 
 export { AIServiceError, generateChatReply, generateImage };

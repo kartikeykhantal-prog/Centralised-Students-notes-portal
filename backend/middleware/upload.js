@@ -4,8 +4,10 @@ import { ApiError } from "../utils/apiError.js";
 const MAX_FILE_SIZE_BYTES = Number(process.env.MAX_FILE_SIZE_BYTES);
 
 const validateSubject = (subject) => {
-  const isValidSubject = /^subject[1-7]$/.test(subject);
-  if (!isValidSubject) {
+  if (
+    typeof subject !== "string" ||
+    !/^[a-zA-Z0-9_-]{1,64}$/.test(subject)
+  ) {
     throw new ApiError(400, "Invalid subject");
   }
 };

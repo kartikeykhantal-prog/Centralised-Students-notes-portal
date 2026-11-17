@@ -30,18 +30,59 @@ const requireSuperAdmin = (req, res, next) => {
         message: "Super Admin access is required"
       });
     }
-
     next();
   });
 };
 
 const requireAdmin = requireSuperAdmin;
 
+const buildLegacyAssignments = async (teacher) => {
+  const subjectIds = (teacher.assignedSubjects || []).map(String);
+
+  if (!subjectIds.length) return [];
+
+  const subjects = await Subject.find({
+    subjectId: { $in: subjectIds },
+    isActive: true
+  }).lean();
+
+  const grouped = new Map();
+
+  for (const subject of subjects) {
+    const branchCodes =
+      subject.branchCodes?.length
+        ? subject.branchCodes
+        : subject.branch
+          ? [subject.branch]
+          : [];
+
+    for (const branchCode of branchCodes) {
+      const semester = Number(subject.semester);
+      const key = `${semester}-${branchCode}`;
+
+      if (!grouped.has(key)) {
+        grouped.set(key, {
+          semester,
+          branches: [{
+            branchCode,
+            subjects: []
+          }]
+        });
+      }
+
+      grouped.get(key).branches[0].subjects.push(subject.subjectId);
+    }
+  }
+
+  return [...grouped.values()];
+};
+
 const requireTeacherOrAdmin = (req, res, next) => {
   requireAccessToken(req, res, async () => {
     if (["admin", "superadmin"].includes(req.auth.role)) {
       req.auth.assignedSemesters = [];
       req.auth.assignedSubjects = [];
+      req.auth.teachingAssignments = [];
       return next();
     }
 
@@ -53,8 +94,8 @@ const requireTeacherOrAdmin = (req, res, next) => {
 
     try {
       const teacher = await User.findById(req.auth.sub).select(
-        "role assignedSemesters assignedSubjects"
-      );
+        "role name username assignedSemesters assignedSubjects teachingAssignments"
+      ).lean();
 
       if (!teacher || teacher.role !== "teacher") {
         return res.status(403).json({
@@ -62,8 +103,14 @@ const requireTeacherOrAdmin = (req, res, next) => {
         });
       }
 
+      const assignments = teacher.teachingAssignments?.length
+        ? teacher.teachingAssignments
+        : await buildLegacyAssignments(teacher);
+
+      req.auth.teacherName = teacher.name || teacher.username;
       req.auth.assignedSemesters = teacher.assignedSemesters || [];
       req.auth.assignedSubjects = teacher.assignedSubjects || [];
+      req.auth.teachingAssignments = assignments;
 
       next();
     } catch (error) {
@@ -71,6 +118,7 @@ const requireTeacherOrAdmin = (req, res, next) => {
     }
   });
 };
+
 const requireTeacher = (req, res, next) => {
   requireAccessToken(req, res, () => {
     if (req.auth.role !== "teacher") {
@@ -78,7 +126,6 @@ const requireTeacher = (req, res, next) => {
         message: "Teacher access is required"
       });
     }
-
     next();
   });
 };
@@ -100,7 +147,7 @@ const requireSubjectAssignment = async (req, res, next) => {
     const subject = await Subject.findOne({
       subjectId,
       isActive: true
-    });
+    }).lean();
 
     if (!subject) {
       return res.status(404).json({
@@ -108,15 +155,33 @@ const requireSubjectAssignment = async (req, res, next) => {
       });
     }
 
-    const hasSubjectAssignment = (
-      req.auth.assignedSubjects || []
-    ).some((assignedId) => String(assignedId) === String(subjectId));
+    const subjectBranches =
+      subject.branchCodes?.length
+        ? subject.branchCodes
+        : subject.branch
+          ? [subject.branch]
+          : [];
 
-    if (!hasSubjectAssignment) {
+    const isAssigned = (req.auth.teachingAssignments || []).some(
+      (assignment) =>
+        Number(assignment.semester) === Number(subject.semester) &&
+        (assignment.branches || []).some(
+          (branch) =>
+            subjectBranches.includes(
+              String(branch.branchCode).toUpperCase()
+            ) &&
+            (branch.subjects || []).some(
+              (id) => String(id) === String(subjectId)
+            )
+        )
+    );
+
+    if (!isAssigned) {
       return res.status(403).json({
-        message: "You are not assigned to this subject"
+        message: "You are not assigned to this subject and branch"
       });
     }
+
     req.subject = subject;
     next();
   } catch (error) {

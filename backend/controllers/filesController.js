@@ -2,8 +2,11 @@
 import mammoth from "mammoth";
 import { PDFParse } from "pdf-parse";
 
-import { Note, Subject } from "../models.js";
-import { deleteFromCloudinary, uploadToCloudinary } from "../config/cloudinary.js";
+import { Note, Subject, User } from "../models.js";
+import {
+  deleteFromCloudinary,
+  uploadToCloudinary
+} from "../config/cloudinary.js";
 import { validateSubject } from "../middleware/upload.js";
 import { ApiError } from "../utils/apiError.js";
 import { ApiResponse } from "../utils/apiResponse.js";
@@ -11,7 +14,10 @@ import { asyncHandler } from "../utils/asyncHandler.js";
 import { queueMaterialForAI } from "../services/aiService.js";
 
 const resolveSubject = async (subjectId) => {
-  if (typeof subjectId !== "string" || !/^[a-zA-Z0-9_-]{1,80}$/.test(subjectId)) {
+  if (
+    typeof subjectId !== "string" ||
+    !/^[a-zA-Z0-9_-]{1,80}$/.test(subjectId)
+  ) {
     throw new ApiError(400, "Invalid subject");
   }
 
@@ -32,10 +38,12 @@ const resolveSubject = async (subjectId) => {
 
 const extractNoteText = async (file) => {
   const fileName = (file.originalname || "").toLowerCase();
-  const fileContents = Buffer.isBuffer(file.buffer) ? file.buffer : Buffer.from("");
+  const fileContents = Buffer.isBuffer(file.buffer)
+    ? file.buffer
+    : Buffer.from("");
   let text = "";
 
-  if (fileContents.length === 0) return "";
+  if (!fileContents.length) return "";
 
   try {
     if (fileName.endsWith(".pdf")) {
@@ -50,15 +58,18 @@ const extractNoteText = async (file) => {
       const result = await mammoth.extractRawText({ buffer: fileContents });
       text = result.value || "";
     } else if (
-      fileName.endsWith(".txt") ||
-      fileName.endsWith(".md") ||
-      fileName.endsWith(".csv") ||
-      fileName.endsWith(".json")
+      [".txt", ".md", ".csv", ".json"].some((ext) =>
+        fileName.endsWith(ext)
+      )
     ) {
       text = fileContents.toString("utf8");
     }
   } catch (error) {
-    console.warn("Note text extraction failed for", file.originalname, error.message);
+    console.warn(
+      "Note text extraction failed for",
+      file.originalname,
+      error.message
+    );
   }
 
   return text.replace(/\s+/g, " ").trim();
@@ -70,18 +81,35 @@ const uploadNotes = asyncHandler(async (req, res) => {
   }
 
   const subjectId = req.query.subject;
-  const subjectDetails = await resolveSubject(subjectId);
+  const subjectDetails = req.subject || await resolveSubject(subjectId);
 
   const moduleNumber = Number(req.body?.moduleNumber ?? 1);
   const materialType = req.body?.materialType ?? "note";
 
-  if (!Number.isInteger(moduleNumber) || moduleNumber < 1 || moduleNumber > 5) {
+  if (
+    !Number.isInteger(moduleNumber) ||
+    moduleNumber < 1 ||
+    moduleNumber > 5
+  ) {
     throw new ApiError(400, "Module number must be between 1 and 5");
   }
 
   if (!["note", "question_bank", "pyq"].includes(materialType)) {
     throw new ApiError(400, "Invalid material type");
   }
+
+  const uploader = await User.findById(req.auth.sub)
+    .select("name username role")
+    .lean();
+
+  if (!uploader) {
+    throw new ApiError(403, "Uploader account could not be verified");
+  }
+
+  const branchCode =
+    subjectDetails?.branchCodes?.[0] ||
+    subjectDetails?.branch ||
+    "";
 
   const uploadedFiles = [];
   const savedFileIds = [];
@@ -104,9 +132,12 @@ const uploadNotes = asyncHandler(async (req, res) => {
         subject: subjectId,
         semester: subjectDetails?.semester,
         subjectCode: subjectDetails?.subjectCode,
+        branchCode,
         moduleNumber,
         materialType,
-        uploadedBy: req.auth.sub
+        uploadedBy: String(req.auth.sub),
+        uploadedByName: uploader.name || uploader.username,
+        uploadedByRole: uploader.role
       });
 
       savedNotes.push(savedNote);
@@ -117,9 +148,15 @@ const uploadNotes = asyncHandler(async (req, res) => {
 
     for (const cloudFile of uploadedFiles) {
       try {
-        await deleteFromCloudinary(cloudFile.public_id, cloudFile.resource_type);
+        await deleteFromCloudinary(
+          cloudFile.public_id,
+          cloudFile.resource_type
+        );
       } catch (cleanupError) {
-        console.warn("Could not remove uploaded file during rollback:", cleanupError.message);
+        console.warn(
+          "Could not remove uploaded file during rollback:",
+          cleanupError.message
+        );
       }
     }
 
@@ -148,7 +185,11 @@ const uploadNotes = asyncHandler(async (req, res) => {
       });
       aiQueued += 1;
     } catch (error) {
-      console.warn("AI indexing could not be queued for", note.originalName, error.message);
+      console.warn(
+        "AI indexing could not be queued for",
+        note.originalName,
+        error.message
+      );
     }
   }
 
@@ -171,15 +212,46 @@ const listNotes = asyncHandler(async (req, res) => {
     url: { $exists: true, $ne: "" }
   })
     .sort({ uploadDate: -1 })
-    .select("originalName url publicId resourceType")
+    .select(
+      "originalName url publicId resourceType uploadedBy uploadedByName uploadedByRole uploadDate"
+    )
     .lean();
 
-  res.json(notes.map((note) => ({
-    id: note.publicId,
-    fileName: note.originalName,
-    url: note.url,
-    resourceType: note.resourceType
-  })));
+  const uploaderIds = [...new Set(
+    notes.map((note) => note.uploadedBy).filter(Boolean)
+  )];
+
+  const users = uploaderIds.length
+    ? await User.find({ _id: { $in: uploaderIds } })
+        .select("name username role")
+        .lean()
+    : [];
+
+  const userMap = new Map(
+    users.map((user) => [String(user._id), user])
+  );
+
+  res.json(notes.map((note) => {
+    const uploader = userMap.get(String(note.uploadedBy));
+
+    return {
+      id: note.publicId,
+      fileName: note.originalName,
+      url: note.url,
+      resourceType: note.resourceType,
+      uploadedBy: note.uploadedBy,
+      uploadedByName:
+        note.uploadedByName ||
+        uploader?.name ||
+        uploader?.username ||
+        "",
+      uploadedByRole: note.uploadedByRole || uploader?.role || "",
+      uploadDate: note.uploadDate,
+      isOwner:
+        req.auth?.role === "teacher" &&
+        String(note.uploadedBy) === String(req.auth.sub)
+    };
+  }));
 });
 
 const deleteNote = asyncHandler(async (req, res) => {
@@ -198,6 +270,18 @@ const deleteNote = asyncHandler(async (req, res) => {
   });
 
   if (!note) throw new ApiError(404, "File not found");
+
+  const isAdmin = ["admin", "superadmin"].includes(req.auth.role);
+  const isOwner =
+    req.auth.role === "teacher" &&
+    String(note.uploadedBy) === String(req.auth.sub);
+
+  if (!isAdmin && !isOwner) {
+    throw new ApiError(
+      403,
+      "You can delete only notes uploaded by your own account"
+    );
+  }
 
   await deleteFromCloudinary(note.publicId, note.resourceType);
   await Note.deleteOne({ _id: note._id });

@@ -1,7 +1,21 @@
 
 import { useEffect, useState } from "react";
 import { api } from "../api";
-import { BookOpen, Plus, RefreshCw, Power, Save } from "lucide-react";
+import {
+  BookOpen,
+  Plus,
+  RefreshCw,
+  Power,
+  Save
+} from "lucide-react";
+
+const initialForm = {
+  subjectId: "",
+  subjectCode: "",
+  title: "",
+  semester: "2",
+  branchCodes: []
+};
 
 export const SubjectManagementPage = () => {
   const [branches, setBranches] = useState([]);
@@ -9,13 +23,7 @@ export const SubjectManagementPage = () => {
   const [subjects, setSubjects] = useState([]);
   const [editingId, setEditingId] = useState(null);
 
-  const [form, setForm] = useState({
-    subjectId: "",
-    subjectCode: "",
-    title: "",
-    semester: "2",
-    branchCodes: []
-  });
+  const [form, setForm] = useState(initialForm);
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -37,6 +45,7 @@ export const SubjectManagementPage = () => {
       );
 
       const semesterData = semesterResponse.data || [];
+
       const allSubjects = semesterData.flatMap(
         (semester) => semester.subjects || []
       );
@@ -57,43 +66,45 @@ export const SubjectManagementPage = () => {
 
   const resetForm = () => {
     setEditingId(null);
-    setForm({
-      subjectId: "",
-      subjectCode: "",
-      title: "",
-      semester: "2",
-      branchCodes: []
-    });
+    setForm({ ...initialForm });
+    setError("");
+    setSuccess("");
   };
 
   const handleChange = (e) => {
     const { name, value } = e.target;
-    setForm((previous) => ({ ...previous, [name]: value }));
-  };
 
-  const toggleBranch = (code) => {
     setForm((previous) => ({
       ...previous,
-      branchCodes: previous.branchCodes.includes(code)
-        ? previous.branchCodes.filter((item) => item !== code)
-        : [...previous.branchCodes, code]
+      [name]: value
     }));
   };
 
   const handleEdit = (subject) => {
+    const existingCodes = subject.branchCodes || [];
+
+    // Only automatically select an existing single-branch assignment.
+    // Multiple or unassigned legacy subjects require an explicit choice.
+    const selectedBranch =
+      existingCodes.length === 1
+        ? existingCodes[0]
+        : existingCodes.length === 0 && subject.branch
+          ? subject.branch
+          : "";
+
     setEditingId(subject.subjectId);
+
     setForm({
       subjectId: subject.subjectId,
       subjectCode: subject.subjectCode || "",
       title: subject.title || "",
       semester: String(subject.semester),
-      branchCodes: subject.branchCodes || (
-        subject.branch ? [subject.branch] : []
-      )
+      branchCodes: selectedBranch ? [selectedBranch] : []
     });
 
     setError("");
     setSuccess("");
+
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
@@ -102,13 +113,17 @@ export const SubjectManagementPage = () => {
     setError("");
     setSuccess("");
 
-    if (!form.subjectId.trim() || !form.subjectCode.trim() || !form.title.trim()) {
+    if (
+      !form.subjectId.trim() ||
+      !form.subjectCode.trim() ||
+      !form.title.trim()
+    ) {
       setError("Please fill in all subject details.");
       return;
     }
 
-    if (form.branchCodes.length === 0) {
-      setError("Select at least one branch for this subject.");
+    if (form.branchCodes.length !== 1) {
+      setError("Select exactly one branch for this subject.");
       return;
     }
 
@@ -119,7 +134,7 @@ export const SubjectManagementPage = () => {
         subjectCode: form.subjectCode.trim().toUpperCase(),
         title: form.title.trim(),
         semester: Number(form.semester),
-        branchCodes: form.branchCodes
+        branchCodes: [form.branchCodes[0]]
       };
 
       if (editingId) {
@@ -130,10 +145,13 @@ export const SubjectManagementPage = () => {
           ...data,
           subjectId: form.subjectId.trim()
         });
+
         setSuccess("Subject created successfully.");
       }
 
-      resetForm();
+      setEditingId(null);
+      setForm({ ...initialForm });
+
       await loadData();
     } catch (err) {
       setError(err.message || "Unable to save subject.");
@@ -158,18 +176,28 @@ export const SubjectManagementPage = () => {
     }
   };
 
-  const getBranchNames = (codes) =>
-    (codes || [])
-      .map((code) => branches.find((branch) => branch.code === code)?.name || code)
+  const getBranchNames = (codes) => {
+    return (codes || [])
+      .map(
+        (code) =>
+          branches.find((branch) => branch.code === code)?.name || code
+      )
       .join(", ");
+  };
 
   return (
     <section className="student-dashboard">
       <div className="dashboard-welcome">
         <div>
-          <span className="dashboard-eyebrow">ACADEMIC STRUCTURE</span>
+          <span className="dashboard-eyebrow">
+            ACADEMIC STRUCTURE
+          </span>
+
           <h1>Subject Management</h1>
-          <p>Create subjects and assign them to one or multiple branches.</p>
+
+          <p>
+            Create subjects and assign each subject to exactly one branch.
+          </p>
         </div>
 
         <div className="welcome-icon">
@@ -177,16 +205,14 @@ export const SubjectManagementPage = () => {
         </div>
       </div>
 
-      <div className="dashboard-section-heading">
-        <div>
-          <h2>{editingId ? "Edit subject" : "Add a new subject"}</h2>
-          <p>
-            Select the branches that should have access to this subject.
-          </p>
-        </div>
-      </div>
-
       <form onSubmit={handleSubmit} className="branch-form">
+        <div className="dashboard-section-heading">
+          <div>
+            <h2>{editingId ? "Edit Subject" : "Add New Subject"}</h2>
+            <p>Each subject belongs to one branch only.</p>
+          </div>
+        </div>
+
         <div className="branch-form-grid">
           <label>
             Subject ID
@@ -201,7 +227,7 @@ export const SubjectManagementPage = () => {
           </label>
 
           <label>
-            Subject code
+            Subject Code
             <input
               name="subjectCode"
               value={form.subjectCode}
@@ -212,7 +238,7 @@ export const SubjectManagementPage = () => {
           </label>
 
           <label>
-            Subject name
+            Subject Name
             <input
               name="title"
               value={form.title}
@@ -231,46 +257,48 @@ export const SubjectManagementPage = () => {
               required
             >
               {semesters.map((semester) => (
-                <option key={semester.number} value={semester.number}>
+                <option
+                  key={semester.number}
+                  value={semester.number}
+                >
                   {semester.title}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label>
+            Assign Branch
+            <select
+              value={form.branchCodes[0] || ""}
+              onChange={(e) =>
+                setForm((previous) => ({
+                  ...previous,
+                  branchCodes: e.target.value
+                    ? [e.target.value]
+                    : []
+                }))
+              }
+              required
+            >
+              <option value="">Choose a branch</option>
+
+              {branches.map((branch) => (
+                <option key={branch.code} value={branch.code}>
+                  {branch.name} ({branch.code})
                 </option>
               ))}
             </select>
           </label>
         </div>
 
-        <div className="dashboard-section-heading">
-          <div>
-            <h2>Assign branches</h2>
-            <p>You can select multiple branches for a common subject.</p>
-          </div>
-        </div>
-
-        <div className="branch-list">
-          {branches.length === 0 ? (
-            <p>Add an active branch before creating subjects.</p>
-          ) : (
-            branches.map((branch) => (
-              <label className="branch-row" key={branch.code}>
-                <div className="branch-info">
-                  <input
-                    type="checkbox"
-                    checked={form.branchCodes.includes(branch.code)}
-                    onChange={() => toggleBranch(branch.code)}
-                  />
-                  <div>
-                    <strong>{branch.name}</strong>
-                    <span>{branch.code}</span>
-                  </div>
-                </div>
-              </label>
-            ))
-          )}
-        </div>
-
         <div className="branch-actions">
-          <button type="submit" disabled={saving || branches.length === 0}>
+          <button
+            type="submit"
+            disabled={saving || branches.length === 0}
+          >
             {editingId ? <Save size={17} /> : <Plus size={17} />}
+
             {saving
               ? "Saving..."
               : editingId
@@ -279,19 +307,28 @@ export const SubjectManagementPage = () => {
           </button>
 
           {editingId && (
-            <button type="button" className="view-all-link" onClick={resetForm}>
+            <button
+              type="button"
+              className="view-all-link"
+              onClick={resetForm}
+            >
               Cancel
             </button>
           )}
         </div>
       </form>
 
-      {error && <div className="dashboard-tip">{error}</div>}
-      {success && <div className="dashboard-tip">{success}</div>}
+      {error && (
+        <div className="dashboard-tip">{error}</div>
+      )}
+
+      {success && (
+        <div className="dashboard-tip">{success}</div>
+      )}
 
       <div className="dashboard-section-heading semester-section-heading">
         <div>
-          <h2>Existing subjects</h2>
+          <h2>Existing Subjects</h2>
           <p>Manage subject details and branch assignments.</p>
         </div>
 
@@ -310,53 +347,71 @@ export const SubjectManagementPage = () => {
         {loading ? (
           <p>Loading subjects...</p>
         ) : subjects.length === 0 ? (
-          <div className="dashboard-tip">No subjects found.</div>
+          <div className="dashboard-tip">
+            No subjects found.
+          </div>
         ) : (
-          subjects.map((subject) => (
-            <div className="branch-row" key={subject.subjectId}>
-              <div className="branch-info">
-                <div className="branch-icon">
-                  <BookOpen size={21} />
+          subjects.map((subject) => {
+            const codes = subject.branchCodes?.length
+              ? subject.branchCodes
+              : subject.branch
+                ? [subject.branch]
+                : [];
+
+            return (
+              <div
+                className="branch-row"
+                key={subject.subjectId}
+              >
+                <div className="branch-info">
+                  <div className="branch-icon">
+                    <BookOpen size={21} />
+                  </div>
+
+                  <div>
+                    <strong>{subject.title}</strong>
+
+                    <span>
+                      {subject.subjectCode} · Semester {subject.semester}
+                    </span>
+
+                    <span>
+                      Branch: {getBranchNames(codes) || "Not assigned"}
+                    </span>
+                  </div>
                 </div>
-                <div>
-                  <strong>{subject.title}</strong>
-                  <span>
-                    {subject.subjectCode} · Semester {subject.semester}
+
+                <div className="branch-actions">
+                  <span
+                    className={
+                      subject.isActive
+                        ? "branch-active"
+                        : "branch-inactive"
+                    }
+                  >
+                    {subject.isActive ? "Active" : "Inactive"}
                   </span>
-                  <span>
-                    Branches: {getBranchNames(subject.branchCodes?.length
-                      ? subject.branchCodes
-                      : subject.branch
-                        ? [subject.branch]
-                        : []) || "Not assigned"}
-                  </span>
+
+                  <button
+                    type="button"
+                    className="branch-toggle"
+                    onClick={() => handleEdit(subject)}
+                  >
+                    Edit
+                  </button>
+
+                  <button
+                    type="button"
+                    className="branch-toggle"
+                    onClick={() => toggleSubject(subject)}
+                  >
+                    <Power size={15} />
+                    {subject.isActive ? "Deactivate" : "Activate"}
+                  </button>
                 </div>
               </div>
-
-              <div className="branch-actions">
-                <span className={subject.isActive ? "branch-active" : "branch-inactive"}>
-                  {subject.isActive ? "Active" : "Inactive"}
-                </span>
-
-                <button
-                  type="button"
-                  className="branch-toggle"
-                  onClick={() => handleEdit(subject)}
-                >
-                  Edit
-                </button>
-
-                <button
-                  type="button"
-                  className="branch-toggle"
-                  onClick={() => toggleSubject(subject)}
-                >
-                  <Power size={15} />
-                  {subject.isActive ? "Deactivate" : "Activate"}
-                </button>
-              </div>
-            </div>
-          ))
+            );
+          })
         )}
       </div>
     </section>

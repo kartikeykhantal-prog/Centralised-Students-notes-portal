@@ -4,12 +4,11 @@ import { useParams } from "react-router-dom";
 import { api } from "../api";
 import { StatusMessage } from "../components/StatusMessage";
 import { SubjectChat } from "../components/SubjectChat";
-import { subjects } from "../data";
 
 export const SubjectPage = ({ isAdmin, user }) => {
   const { subjectId } = useParams();
-  const subject = subjects.find((item) => item.id === subjectId);
 
+  const [subject, setSubject] = useState(null);
   const [files, setFiles] = useState([]);
   const [selectedFiles, setSelectedFiles] = useState([]);
   const [moduleNumber, setModuleNumber] = useState("1");
@@ -34,20 +33,16 @@ export const SubjectPage = ({ isAdmin, user }) => {
     user?.role === "teacher" && teacherCanUpload
   );
 
-  const canDelete = isAdmin;
-
   const formatFileSize = (bytes) => {
     if (bytes < 1024 * 1024) {
       return `${Math.max(1, Math.round(bytes / 1024))} KB`;
     }
-
     return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
   };
 
   const addSelectedFiles = (fileList) => {
     const newFiles = Array.from(fileList || []);
-
-    if (newFiles.length === 0) return;
+    if (!newFiles.length) return;
 
     setSelectedFiles((currentFiles) => {
       const existingFiles = new Set(
@@ -84,8 +79,17 @@ export const SubjectPage = ({ isAdmin, user }) => {
     );
   };
 
+  const loadFiles = async () => {
+    const data = await api.listFiles(subjectId);
+    setFiles(data);
+  };
+
   useEffect(() => {
     let active = true;
+
+    setSubject(null);
+    setFiles([]);
+    setTeacherCanUpload(false);
 
     setState({
       loading: true,
@@ -96,21 +100,35 @@ export const SubjectPage = ({ isAdmin, user }) => {
 
     const loadData = async () => {
       try {
-        const data = await api.listFiles(subjectId);
+        const [academicResponse, filesResponse] = await Promise.all([
+          api.getSemesters(),
+          api.listFiles(subjectId)
+        ]);
 
-        if (active) setFiles(data);
+        const semesters = academicResponse.data || [];
 
-        if (user?.role === "teacher") {
-          const response = await api.getTeacherAssignments();
-
-          const assignedSubjects =
-            response.data?.assignedSubjects || [];
-
-          const isAssigned = assignedSubjects.some(
-            (item) => String(item.subjectId) === String(subjectId)
+        const foundSubject = semesters
+          .flatMap((semester) => semester.subjects || [])
+          .find(
+            (item) =>
+              String(item.subjectId || item.id) === String(subjectId)
           );
 
-          if (active) setTeacherCanUpload(isAssigned);
+        if (!foundSubject) {
+          throw new Error(
+            "Subject not found or you are not assigned to this subject."
+          );
+        }
+
+        if (active) {
+          setSubject({
+            ...foundSubject,
+            id: foundSubject.subjectId || foundSubject.id
+          });
+
+          setFiles(filesResponse || []);
+
+          setTeacherCanUpload(user?.role === "teacher");
         }
       } catch (error) {
         if (active) {
@@ -136,8 +154,16 @@ export const SubjectPage = ({ isAdmin, user }) => {
     };
   }, [subjectId, user?.role]);
 
+  if (state.loading) {
+    return <StatusMessage message="Loading subject..." />;
+  }
+
   if (!subject) {
-    return <StatusMessage error="Subject not found" />;
+    return (
+      <StatusMessage
+        error={state.error || "Subject not found"}
+      />
+    );
   }
 
   const upload = async (event) => {
@@ -151,7 +177,7 @@ export const SubjectPage = ({ isAdmin, user }) => {
       return;
     }
 
-    if (selectedFiles.length === 0) {
+    if (!selectedFiles.length) {
       setState((current) => ({
         ...current,
         error: "Please select at least one file."
@@ -177,9 +203,7 @@ export const SubjectPage = ({ isAdmin, user }) => {
 
     try {
       const response = await api.uploadFiles(subjectId, formData);
-      const updatedFiles = await api.listFiles(subjectId);
-
-      setFiles(updatedFiles);
+      await loadFiles();
       setSelectedFiles([]);
 
       if (inputRef.current) {
@@ -203,8 +227,11 @@ export const SubjectPage = ({ isAdmin, user }) => {
   };
 
   const remove = async (file) => {
-    if (!canDelete) return;
+    const canDeleteThisFile = isAdmin || (
+      user?.role === "teacher" && file.isOwner
+    );
 
+    if (!canDeleteThisFile) return;
     if (!window.confirm("Delete this file?")) return;
 
     try {
@@ -230,9 +257,10 @@ export const SubjectPage = ({ isAdmin, user }) => {
 
   return (
     <section className="subject-page">
-
       <div className="subject-heading">
-        <p className="eyebrow">{subject.id.toUpperCase()}</p>
+        <p className="eyebrow">
+          {(subject.subjectId || subject.id).toUpperCase()}
+        </p>
         <h1>{subject.title}</h1>
       </div>
 
@@ -243,9 +271,7 @@ export const SubjectPage = ({ isAdmin, user }) => {
               <p className="eyebrow">
                 {isAdmin ? "ADMIN TOOL" : "TEACHER TOOL"}
               </p>
-
               <h2>Add study files</h2>
-
               <p className="upload-hint">
                 Upload PDFs, images, or documents to Cloudinary.
               </p>
@@ -259,7 +285,6 @@ export const SubjectPage = ({ isAdmin, user }) => {
           <div className="upload-metadata">
             <label>
               Module
-
               <select
                 value={moduleNumber}
                 onChange={(event) =>
@@ -276,7 +301,6 @@ export const SubjectPage = ({ isAdmin, user }) => {
 
             <label>
               Material type
-
               <select
                 value={materialType}
                 onChange={(event) =>
@@ -296,10 +320,7 @@ export const SubjectPage = ({ isAdmin, user }) => {
             onDragOver={(event) => event.preventDefault()}
             onDrop={handleFileDrop}
           >
-            <span className="file-picker-icon" aria-hidden="true">
-              +
-            </span>
-
+            <span className="file-picker-icon" aria-hidden="true">+</span>
             <span>
               <strong>Choose multiple files</strong>
               <small>Click to browse or drag files here</small>
@@ -326,7 +347,6 @@ export const SubjectPage = ({ isAdmin, user }) => {
                   {selectedFiles.length} file
                   {selectedFiles.length === 1 ? "" : "s"} selected
                 </strong>
-
                 <span>{formatFileSize(selectedSize)}</span>
               </div>
 
@@ -336,7 +356,6 @@ export const SubjectPage = ({ isAdmin, user }) => {
                   key={`${file.name}-${file.lastModified}`}
                 >
                   <span>{file.name}</span>
-
                   <button
                     type="button"
                     onClick={() => removeSelectedFile(file)}
@@ -361,15 +380,11 @@ export const SubjectPage = ({ isAdmin, user }) => {
         </form>
       )}
 
-      <StatusMessage
-        error={state.error}
-        message={state.message}
-      />
+      <StatusMessage error={state.error} message={state.message} />
 
       <div className="notes-panel">
         <div className="panel-heading">
           <p className="eyebrow">AVAILABLE NOTES</p>
-
           <span>
             {state.loading
               ? "Loading..."
@@ -391,9 +406,7 @@ export const SubjectPage = ({ isAdmin, user }) => {
               </div>
 
               <div className="note-file-details">
-                <span className="note-file-label">
-                  STUDY NOTE
-                </span>
+                <span className="note-file-label">STUDY NOTE</span>
 
                 <a
                   className="file-link"
@@ -403,6 +416,16 @@ export const SubjectPage = ({ isAdmin, user }) => {
                 >
                   {file.fileName}
                 </a>
+
+                <small className="note-uploader">
+                  Uploaded by: {file.uploadedByName || "Unknown uploader"}
+                </small>
+
+                {file.uploadDate && (
+                  <small className="note-upload-date">
+                    {new Date(file.uploadDate).toLocaleDateString()}
+                  </small>
+                )}
               </div>
 
               <div className="note-file-actions">
@@ -415,7 +438,9 @@ export const SubjectPage = ({ isAdmin, user }) => {
                   Open
                 </a>
 
-                {canDelete && (
+                {(isAdmin || (
+                  user?.role === "teacher" && file.isOwner
+                )) && (
                   <button
                     className="delete-button"
                     type="button"
@@ -431,7 +456,6 @@ export const SubjectPage = ({ isAdmin, user }) => {
       </div>
 
       <SubjectChat subject={subject} />
-
     </section>
   );
 };

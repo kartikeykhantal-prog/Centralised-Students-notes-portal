@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 import {
   UserPlus,
@@ -10,22 +11,90 @@ import {
 } from "lucide-react";
 import { api } from "../api";
 
+const normalizeCode = (value) => String(value || "").trim().toUpperCase();
+
+const getSubjectBranches = (subject) => {
+  if (Array.isArray(subject.branchCodes) && subject.branchCodes.length) {
+    return subject.branchCodes.map(normalizeCode);
+  }
+
+  return subject.branch ? [normalizeCode(subject.branch)] : [];
+};
+
+const updateNestedAssignment = (
+  current,
+  semesterNumber,
+  branchCode,
+  subjectId,
+  shouldAdd
+) => {
+  const next = structuredClone(current);
+
+  let semester = next.find(
+    (item) => Number(item.semester) === Number(semesterNumber)
+  );
+
+  if (!semester && shouldAdd) {
+    semester = {
+      semester: Number(semesterNumber),
+      branches: []
+    };
+    next.push(semester);
+  }
+
+  if (!semester) return next;
+
+  let branch = semester.branches.find(
+    (item) => normalizeCode(item.branchCode) === normalizeCode(branchCode)
+  );
+
+  if (!branch && shouldAdd) {
+    branch = {
+      branchCode: normalizeCode(branchCode),
+      subjects: []
+    };
+    semester.branches.push(branch);
+  }
+
+  if (branch) {
+    if (shouldAdd) {
+      if (!branch.subjects.includes(subjectId)) {
+        branch.subjects.push(subjectId);
+      }
+    } else {
+      branch.subjects = branch.subjects.filter(
+        (id) => id !== subjectId
+      );
+    }
+  }
+
+  semester.branches = semester.branches.filter(
+    (item) => item.subjects.length > 0
+  );
+
+  return next.filter((item) => item.branches.length > 0);
+};
+
 export const TeachersPage = () => {
   const [teachers, setTeachers] = useState([]);
   const [semesters, setSemesters] = useState([]);
+  const [branches, setBranches] = useState([]);
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
   const [form, setForm] = useState({
+    name: "",
     username: "",
     password: ""
   });
 
   const [creating, setCreating] = useState(false);
   const [selectedTeacher, setSelectedTeacher] = useState(null);
-  const [selectedSemesters, setSelectedSemesters] = useState([]);
-  const [selectedSubjects, setSelectedSubjects] = useState([]);
+  const [selectedAssignments, setSelectedAssignments] = useState([]);
+  const [selectedSemester, setSelectedSemester] = useState("");
+  const [selectedBranch, setSelectedBranch] = useState("");
   const [saving, setSaving] = useState(false);
 
   const loadData = async () => {
@@ -33,13 +102,20 @@ export const TeachersPage = () => {
     setError("");
 
     try {
-      const [teacherResponse, semesterResponse] = await Promise.all([
-        api.getTeachers(),
-        api.getSemesters()
-      ]);
+      const [teacherResponse, semesterResponse, branchResponse] =
+        await Promise.all([
+          api.getTeachers(),
+          api.getSemesters(),
+          api.getBranches()
+        ]);
 
       setTeachers(teacherResponse.data || []);
       setSemesters(semesterResponse.data || []);
+      setBranches(
+        (branchResponse.data || []).filter(
+          (branch) => branch.isActive !== false
+        )
+      );
     } catch (err) {
       setError(err.message || "Unable to load teacher information.");
     } finally {
@@ -58,6 +134,15 @@ export const TeachersPage = () => {
     }))
   );
 
+  const selectedSemesterData = semesters.find(
+    (semester) => Number(semester.number) === Number(selectedSemester)
+  );
+
+  const subjectsForSelection = (selectedSemesterData?.subjects || []).filter(
+    (subject) =>
+      getSubjectBranches(subject).includes(normalizeCode(selectedBranch))
+  );
+
   const createTeacher = async (event) => {
     event.preventDefault();
     setError("");
@@ -65,9 +150,19 @@ export const TeachersPage = () => {
     setCreating(true);
 
     try {
-      await api.createTeacher(form);
+      await api.createTeacher({
+        name: form.name,
+        username: form.username,
+        password: form.password,
+        teachingAssignments: []
+      });
 
-      setForm({ username: "", password: "" });
+      setForm({
+        name: "",
+        username: "",
+        password: ""
+      });
+
       setMessage("Teacher account created successfully.");
       await loadData();
     } catch (err) {
@@ -79,34 +174,57 @@ export const TeachersPage = () => {
 
   const openAssignments = (teacher) => {
     setSelectedTeacher(teacher);
+    setSelectedAssignments(
+      structuredClone(teacher.teachingAssignments || [])
+    );
 
-    setSelectedSemesters(teacher.assignedSemesters || []);
+    setSelectedSemester(
+      semesters.length ? String(semesters[0].number) : ""
+    );
 
-    setSelectedSubjects(
-      (teacher.assignedSubjects || []).map((subject) =>
-        typeof subject === "object" ? subject.subjectId : subject
-      )
+    setSelectedBranch(
+      branches.length ? normalizeCode(branches[0].code) : ""
     );
 
     setError("");
     setMessage("");
   };
 
-  const toggleSemester = (number) => {
-    setSelectedSemesters((current) =>
-      current.includes(number)
-        ? current.filter((item) => item !== number)
-        : [...current, number]
+  const toggleSubject = (subjectId) => {
+    const semesterNumber = Number(selectedSemester);
+    const branchCode = normalizeCode(selectedBranch);
+
+    const exists = selectedAssignments.some(
+      (item) =>
+        Number(item.semester) === semesterNumber &&
+        (item.branches || []).some(
+          (branch) =>
+            normalizeCode(branch.branchCode) === branchCode &&
+            (branch.subjects || []).includes(subjectId)
+        )
+    );
+
+    setSelectedAssignments((current) =>
+      updateNestedAssignment(
+        current,
+        semesterNumber,
+        branchCode,
+        subjectId,
+        !exists
+      )
     );
   };
 
-  const toggleSubject = (subjectId) => {
-    setSelectedSubjects((current) =>
-      current.includes(subjectId)
-        ? current.filter((item) => item !== subjectId)
-        : [...current, subjectId]
+  const isSubjectSelected = (subjectId) =>
+    selectedAssignments.some(
+      (item) =>
+        Number(item.semester) === Number(selectedSemester) &&
+        (item.branches || []).some(
+          (branch) =>
+            normalizeCode(branch.branchCode) === normalizeCode(selectedBranch) &&
+            (branch.subjects || []).includes(subjectId)
+        )
     );
-  };
 
   const saveAssignments = async () => {
     if (!selectedTeacher) return;
@@ -117,8 +235,7 @@ export const TeachersPage = () => {
 
     try {
       await api.updateTeacherAssignments(selectedTeacher.id, {
-        assignedSemesters: selectedSemesters,
-        assignedSubjects: selectedSubjects
+        teachingAssignments: selectedAssignments
       });
 
       setMessage("Teacher assignments updated successfully.");
@@ -131,19 +248,38 @@ export const TeachersPage = () => {
     }
   };
 
+  const assignmentCounts = (teacher) => {
+    const assignments = teacher.teachingAssignments || [];
+
+    const semestersCount = new Set(
+      assignments.map((item) => Number(item.semester))
+    ).size;
+
+    const subjectsCount = assignments.reduce(
+      (total, item) =>
+        total +
+        (item.branches || []).reduce(
+          (branchTotal, branch) =>
+            branchTotal + (branch.subjects || []).length,
+          0
+        ),
+      0
+    );
+
+    return { semestersCount, subjectsCount };
+  };
+
   return (
     <section className="student-dashboard">
-
       <div className="dashboard-welcome">
         <div>
           <span className="dashboard-eyebrow">
             SUPER ADMIN WORKSPACE
           </span>
-
           <h1>Teacher Management</h1>
-
           <p>
-            Create teacher accounts and manage their academic assignments.
+            Create teacher accounts and manage semester, branch and subject
+            assignments.
           </p>
         </div>
 
@@ -157,7 +293,6 @@ export const TeachersPage = () => {
           <div className="stat-icon blue">
             <Users size={22} />
           </div>
-
           <div>
             <strong>{loading ? "—" : teachers.length}</strong>
             <span>Registered teachers</span>
@@ -168,7 +303,6 @@ export const TeachersPage = () => {
           <div className="stat-icon purple">
             <GraduationCap size={22} />
           </div>
-
           <div>
             <strong>{loading ? "—" : semesters.length}</strong>
             <span>Active semesters</span>
@@ -179,7 +313,6 @@ export const TeachersPage = () => {
           <div className="stat-icon green">
             <BookOpen size={22} />
           </div>
-
           <div>
             <strong>{loading ? "—" : allSubjects.length}</strong>
             <span>Available subjects</span>
@@ -201,20 +334,27 @@ export const TeachersPage = () => {
 
       <div className="dashboard-section-heading">
         <div>
-          <span className="dashboard-eyebrow">
-            NEW ACCOUNT
-          </span>
-
+          <span className="dashboard-eyebrow">NEW ACCOUNT</span>
           <h2>Create teacher account</h2>
-
-          <p>
-            Set up login credentials for a new teacher.
-          </p>
+          <p>Set up login credentials for a new teacher.</p>
         </div>
       </div>
 
       <form className="teacher-form" onSubmit={createTeacher}>
         <div className="teacher-form-grid">
+          <label>
+            Teacher name
+            <input
+              type="text"
+              value={form.name}
+              onChange={(event) =>
+                setForm({ ...form, name: event.target.value })
+              }
+              placeholder="Enter teacher's full name"
+              required
+            />
+          </label>
+
           <label>
             Username
             <input
@@ -257,15 +397,9 @@ export const TeachersPage = () => {
 
       <div className="dashboard-section-heading semester-section-heading">
         <div>
-          <span className="dashboard-eyebrow">
-            TEACHING FACULTY
-          </span>
-
+          <span className="dashboard-eyebrow">TEACHING FACULTY</span>
           <h2>Registered teachers</h2>
-
-          <p>
-            View teacher accounts and manage their assignments.
-          </p>
+          <p>View teacher accounts and manage their assignments.</p>
         </div>
 
         <button
@@ -287,30 +421,39 @@ export const TeachersPage = () => {
             <p>No teachers registered yet.</p>
           </div>
         ) : (
-          teachers.map((teacher) => (
-            <div className="teacher-list-row" key={teacher.id}>
-              <div className="teacher-avatar">
-                {(teacher.username?.[0] || "T").toUpperCase()}
+          teachers.map((teacher) => {
+            const counts = assignmentCounts(teacher);
+
+            return (
+              <div className="teacher-list-row" key={teacher.id}>
+                <div className="teacher-avatar">
+                  {(
+                    teacher.name?.[0] ||
+                    teacher.username?.[0] ||
+                    "T"
+                  ).toUpperCase()}
+                </div>
+
+                <div className="teacher-list-info">
+                  <strong>{teacher.name || teacher.username}</strong>
+                  <span>
+                    @{teacher.username}
+                    {" · "}
+                    {counts.semestersCount} semesters
+                    {" · "}
+                    {counts.subjectsCount} subjects
+                  </span>
+                </div>
+
+                <button
+                  className="teacher-secondary-button"
+                  onClick={() => openAssignments(teacher)}
+                >
+                  Manage assignments
+                </button>
               </div>
-
-              <div className="teacher-list-info">
-                <strong>{teacher.username}</strong>
-
-                <span>
-                  {(teacher.assignedSemesters || []).length} semesters
-                  {" · "}
-                  {(teacher.assignedSubjects || []).length} subjects
-                </span>
-              </div>
-
-              <button
-                className="teacher-secondary-button"
-                onClick={() => openAssignments(teacher)}
-              >
-                Manage assignments
-              </button>
-            </div>
-          ))
+            );
+          })
         )}
       </div>
 
@@ -322,10 +465,12 @@ export const TeachersPage = () => {
                 <span className="dashboard-eyebrow">
                   TEACHER ASSIGNMENTS
                 </span>
-
-                <h2>{selectedTeacher.username}</h2>
-
-                <p>Select semesters and subjects for this teacher.</p>
+                <h2>
+                  {selectedTeacher.name || selectedTeacher.username}
+                </h2>
+                <p>
+                  Select a semester, choose a branch, and assign subjects.
+                </p>
               </div>
 
               <button
@@ -338,49 +483,75 @@ export const TeachersPage = () => {
               </button>
             </div>
 
-            <h3>Assign semesters</h3>
+            <div className="teacher-form-grid">
+              <label>
+                Select semester
+                <select
+                  value={selectedSemester}
+                  onChange={(event) =>
+                    setSelectedSemester(event.target.value)
+                  }
+                >
+                  {semesters.map((semester) => (
+                    <option
+                      key={semester.number}
+                      value={semester.number}
+                    >
+                      Semester {semester.number}
+                    </option>
+                  ))}
+                </select>
+              </label>
 
-            <div className="teacher-option-grid">
-              {semesters.map((semester) => (
-                <label key={semester.number} className="teacher-option">
-                  <input
-                    type="checkbox"
-                    checked={selectedSemesters.includes(semester.number)}
-                    onChange={() => toggleSemester(semester.number)}
-                  />
-
-                  <span>
-                    Semester {semester.number}
-                  </span>
-                </label>
-              ))}
+              <label>
+                Select branch
+                <select
+                  value={selectedBranch}
+                  onChange={(event) =>
+                    setSelectedBranch(event.target.value)
+                  }
+                >
+                  {branches.map((branch) => (
+                    <option key={branch.code} value={branch.code}>
+                      {branch.name || branch.code}
+                    </option>
+                  ))}
+                </select>
+              </label>
             </div>
 
-            <h3>Assign subjects</h3>
-
             <div className="teacher-subject-options">
-              {semesters.map((semester) => (
-                <div key={semester.number}>
-                  <h4>Semester {semester.number}</h4>
+              <h3>
+                Semester {selectedSemester || "—"} ·{" "}
+                {selectedBranch || "Select branch"}
+              </h3>
 
-                  {(semester.subjects || []).map((subject) => (
-                    <label
-                      key={subject.subjectId}
-                      className="teacher-option"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={selectedSubjects.includes(subject.subjectId)}
-                        onChange={() => toggleSubject(subject.subjectId)}
-                      />
-
-                      <span>
-                        {subject.title} ({subject.subjectCode})
-                      </span>
-                    </label>
-                  ))}
-                </div>
-              ))}
+              {semesters.length === 0 ? (
+                <p>No active semesters available.</p>
+              ) : branches.length === 0 ? (
+                <p>No active branches available. Add a branch first.</p>
+              ) : subjectsForSelection.length === 0 ? (
+                <p>
+                  No active subjects are assigned to this branch in this
+                  semester. Add or activate subjects in Subject Management.
+                </p>
+              ) : (
+                subjectsForSelection.map((subject) => (
+                  <label
+                    key={subject.subjectId}
+                    className="teacher-option"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={isSubjectSelected(subject.subjectId)}
+                      onChange={() => toggleSubject(subject.subjectId)}
+                    />
+                    <span>
+                      {subject.title} ({subject.subjectCode})
+                    </span>
+                  </label>
+                ))
+              )}
             </div>
 
             <div className="teacher-modal-actions">
@@ -405,7 +576,6 @@ export const TeachersPage = () => {
           </div>
         </div>
       )}
-
     </section>
   );
 };

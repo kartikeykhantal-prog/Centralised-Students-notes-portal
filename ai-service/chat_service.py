@@ -2,6 +2,7 @@
 import os
 import math
 import time
+import re
 
 from groq import Groq
 from google import genai
@@ -18,11 +19,8 @@ def normalize_question(q: str) -> str:
     return " ".join(q.lower().strip().split())
 
 
-
 def clean_markdown_response(content: str) -> str:
     """Normalize malformed Markdown without modifying code blocks."""
-
-    import re
 
     if not content:
         return ""
@@ -46,27 +44,29 @@ def clean_markdown_response(content: str) -> str:
 
         parts[i] = text
 
-    result = "```".join(parts)
-    return result 
+    return "```".join(parts)
 
 
 def answer_student_doubt(
     semester: int,
     subject_code: str,
     module_number: int | None,
-    question: str
+    question: str,
+    subject_name: str | None = None
 ) -> dict:
 
     subject_code = subject_code.upper()
+    subject_name = subject_name or subject_code
     norm_q = normalize_question(question)
 
-    # 1. Check MongoDB Cache first
+    # 1. Check MongoDB Cache first.
+    # Prompt version 7 prevents old subject-name-less answers being reused.
     cached = chat_cache_col.find_one({
         "semester": semester,
         "subjectCode": subject_code,
         "moduleNumber": module_number,
         "normalizedQuestion": norm_q,
-        "promptVersion": 6
+        "promptVersion": 7
     })
 
     if cached:
@@ -77,7 +77,7 @@ def answer_student_doubt(
             "cached": True
         }
 
-    # 2. Embed the student's question
+    # 2. Embed the student's question.
     emb_res = client.models.embed_content(
         model="gemini-embedding-001",
         contents=question,
@@ -97,7 +97,7 @@ def answer_student_doubt(
         else query_vector
     )
 
-    # 3. Filter strictly by student's Semester and Subject Code
+    # 3. Filter strictly by student's Semester and Subject Code.
     vector_filter = {
         "semester": semester,
         "subjectCode": subject_code
@@ -129,7 +129,7 @@ def answer_student_doubt(
 
     retrieved_chunks = list(note_chunks_col.aggregate(pipeline))
 
-    # 4. Fetch top repeated PYQ topics for this subject/module
+    # 4. Fetch top repeated PYQ topics for this subject/module.
     pyq_query = {
         "semester": semester,
         "subjectCode": subject_code
@@ -144,15 +144,16 @@ def answer_student_doubt(
         .limit(5)
     )
 
-    # 5. Build grounded prompt
+    # 5. Build grounded prompt.
     notes_context = "\n\n".join(
         [
-            f"[Module {c.get('moduleNumber')}, Page {c.get('pageNumber')}]: {c['textContent']}"
+            f"[Module {c.get('moduleNumber')}, Page {c.get('pageNumber')}]: "
+            f"{c['textContent']}"
             for c in retrieved_chunks
         ]
     ) or "NO_RELEVANT_FACULTY_NOTES_FOUND"
 
-    system_prompt = f"""You are a friendly and knowledgeable college AI Study Assistant for Semester {semester} ({subject_code}).
+    system_prompt = f"""You are a friendly and knowledgeable college AI Study Assistant for {subject_name}, Semester {semester} ({subject_code}).
 
 YOUR MAIN OBJECTIVE:
 Help students understand concepts clearly and prepare effectively for examinations.
@@ -223,10 +224,10 @@ PYQ EXAM STATISTICS:
 Remember: Faculty notes are your primary reference, NOT your only source of knowledge.
 """
 
-    # 6. Call Groq (Primary) with Automatic Gemini Fallback
+    # 6. Call Groq (Primary) with Automatic Gemini Fallback.
     answer_text = None
 
-    # Try Groq first
+    # Try Groq first.
     try:
         chat_completion = groq_client.chat.completions.create(
             model="openai/gpt-oss-20b",
@@ -248,12 +249,15 @@ Remember: Faculty notes are your primary reference, NOT your only source of know
     except Exception as groq_error:
         print("GROQ API ERROR:", repr(groq_error), flush=True)
 
-        # Try Gemini up to 3 times
+        # Try Gemini up to 3 times.
         for attempt in range(1, 4):
             try:
                 resp = client.models.generate_content(
                     model="gemini-3.5-flash-lite",
-                    contents=f"{system_prompt}\n\nStudent Question: {question}"
+                    contents=(
+                        f"{system_prompt}\n\n"
+                        f"Student Question: {question}"
+                    )
                 )
 
                 answer_text = resp.text
@@ -280,14 +284,14 @@ Remember: Faculty notes are your primary reference, NOT your only source of know
                 if attempt < 3:
                     time.sleep(2 * attempt)
 
-        # Both providers failed
-        if not answer_text:
-            raise RuntimeError(
-                "Both Groq and Gemini AI providers failed. "
-                "Please try again later."
-            )
+    # Both providers failed.
+    if not answer_text:
+        raise RuntimeError(
+            "Both Groq and Gemini AI providers failed. "
+            "Please try again later."
+        )
 
-    # 7. Prepare Faculty Note Sources
+    # 7. Prepare Faculty Note Sources.
     source_pairs = {
         (int(c["moduleNumber"]), int(c["pageNumber"]))
         for c in retrieved_chunks
@@ -300,13 +304,13 @@ Remember: Faculty notes are your primary reference, NOT your only source of know
         for module, page in sorted(source_pairs)
     ]
 
-    # 8. Save to Cache for Future Students
+    # 8. Save to Cache for Future Students.
     chat_cache_col.insert_one({
         "semester": semester,
         "subjectCode": subject_code,
         "moduleNumber": module_number,
         "normalizedQuestion": norm_q,
-        "promptVersion": 6,
+        "promptVersion": 7,
         "answer": answer_text,
         "sources": sources,
         "pyqInsights": pyq_topics

@@ -1,18 +1,15 @@
 
 import express from "express";
-
 import {
+  requireAccessToken,
   requireTeacherOrAdmin,
-  requireSubjectAssignment,
-  requireAdmin
+  requireSubjectAssignment
 } from "../middleware/authorization.js";
-
 import { upload } from "../middleware/upload.js";
 import * as filesController from "../controllers/filesController.js";
 
 const router = express.Router();
 
-// Teachers and admins can upload to permitted subjects
 router.post(
   "/upload",
   requireTeacherOrAdmin,
@@ -21,13 +18,16 @@ router.post(
   filesController.uploadNotes
 );
 
-// Everyone can view notes
-router.get("/files", filesController.listNotes);
+router.get(
+  "/files",
+  requireAccessToken,
+  filesController.listNotes
+);
 
-// Only admins can delete notes
 router.delete(
   "/delete",
-  requireAdmin,
+  requireTeacherOrAdmin,
+  requireSubjectAssignment,
   filesController.deleteNote
 );
 

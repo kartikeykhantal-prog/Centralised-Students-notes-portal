@@ -1,9 +1,13 @@
 
 import { useEffect, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { SubjectCard } from "../components/SubjectCard";
 import { api } from "../api";
 
 export const NotesPage = ({ user }) => {
+  const [searchParams] = useSearchParams();
+  const requestedSemester = searchParams.get("semester");
+
   const [semesters, setSemesters] = useState([]);
   const [selectedSemesterId, setSelectedSemesterId] = useState("");
   const [assignedSubjects, setAssignedSubjects] = useState([]);
@@ -11,6 +15,7 @@ export const NotesPage = ({ user }) => {
   const [error, setError] = useState("");
 
   const isTeacher = user?.role === "teacher";
+  const isSemesterSpecific = Boolean(requestedSemester);
 
   useEffect(() => {
     const loadSubjects = async () => {
@@ -33,12 +38,16 @@ export const NotesPage = ({ user }) => {
 
         setSemesters(normalizedSemesters);
 
-        if (normalizedSemesters.length > 0) {
-          setSelectedSemesterId(
-            normalizedSemesters.find((semester) => semester.number === 2)?.id ||
-            normalizedSemesters[0].id
-          );
-        }
+        const requested = normalizedSemesters.find(
+          (semester) => Number(semester.number) === Number(requestedSemester)
+        );
+
+        const defaultSemester =
+          requested ||
+          normalizedSemesters.find((semester) => semester.number === 2) ||
+          normalizedSemesters[0];
+
+        setSelectedSemesterId(defaultSemester?.id || "");
 
         if (isTeacher) {
           const assignmentResponse = await api.getTeacherAssignments();
@@ -54,7 +63,7 @@ export const NotesPage = ({ user }) => {
     };
 
     loadSubjects();
-  }, [isTeacher]);
+  }, [isTeacher, requestedSemester]);
 
   const selectedSemester = semesters.find(
     (semester) => semester.id === selectedSemesterId
@@ -106,20 +115,22 @@ export const NotesPage = ({ user }) => {
         </>
       ) : (
         <>
-          <div className="semester-tabs" aria-label="Choose semester">
-            {semesters.map((semester) => (
-              <button
-                key={semester.id}
-                className={
-                  selectedSemesterId === semester.id ? "active" : ""
-                }
-                type="button"
-                onClick={() => setSelectedSemesterId(semester.id)}
-              >
-                {semester.title}
-              </button>
-            ))}
-          </div>
+          {!isSemesterSpecific && (
+            <div className="semester-tabs" aria-label="Choose semester">
+              {semesters.map((semester) => (
+                <button
+                  key={semester.id}
+                  className={
+                    selectedSemesterId === semester.id ? "active" : ""
+                  }
+                  type="button"
+                  onClick={() => setSelectedSemesterId(semester.id)}
+                >
+                  {semester.title}
+                </button>
+              ))}
+            </div>
+          )}
 
           <div className="semester-heading">
             <span>{selectedSemester?.title || "Subjects"}</span>
@@ -139,6 +150,12 @@ export const NotesPage = ({ user }) => {
                 Subjects assigned to your branch will appear here.
               </span>
             </div>
+          )}
+
+          {isSemesterSpecific && (
+            <p>
+              <Link to="/notes">Back to all available semesters</Link>
+            </p>
           )}
         </>
       )}

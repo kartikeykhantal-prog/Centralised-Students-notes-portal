@@ -5,23 +5,129 @@ import { asyncHandler } from "../utils/asyncHandler.js";
 import { AIServiceError, generateImage } from "../utils/aiService.js";
 import { getAIChatAnswer } from "../services/aiService.js";
 
-const chat = asyncHandler(async (req, res) => {
-  const { subject, messages } = req.body || {};
+const getSubjectBranches = (subject) =>
+  subject.branchCodes?.length
+    ? subject.branchCodes.map((code) => String(code).toUpperCase())
+    : subject.branch
+      ? [String(subject.branch).toUpperCase()]
+      : [];
 
-  try {
-    validateSubject(subject);
-  } catch {
-    throw new ApiError(400, "Invalid subject");
+const verifySubjectAccess = async (req, subject) => {
+  const role = req.auth.role;
+
+  if (["admin", "superadmin"].includes(role)) {
+    return;
   }
 
-  if (!Array.isArray(messages) || messages.length === 0 || messages.length > 12) {
+  const user = await User.findById(req.auth.sub)
+    .select(
+      "role branch currentSemester assignedSubjects assignedSemesters teachingAssignments"
+    )
+    .lean();
+
+  if (!user) {
+    throw new ApiError(403, "User account is unavailable");
+  }
+
+  const subjectBranches = getSubjectBranches(subject);
+
+  if (role === "teacher") {
+    if (user.role !== "teacher") {
+      throw new ApiError(403, "Teacher account is unavailable");
+    }
+
+    const assignments = user.teachingAssignments || [];
+
+    if (assignments.length > 0) {
+      const isAssigned = assignments.some(
+        (assignment) =>
+          Number(assignment.semester) === Number(subject.semester) &&
+          (assignment.branches || []).some(
+            (branch) =>
+              subjectBranches.includes(
+                String(branch.branchCode).toUpperCase()
+              ) &&
+              (branch.subjects || []).some(
+                (id) => String(id) === String(subject.subjectId)
+              )
+          )
+      );
+
+      if (!isAssigned) {
+        throw new ApiError(403, "You are not assigned to this subject");
+      }
+    } else {
+      // Compatibility for older teacher accounts.
+      const isAssigned =
+        (user.assignedSubjects || []).some(
+          (id) => String(id) === String(subject.subjectId)
+        ) &&
+        (
+          !user.assignedSemesters?.length ||
+          user.assignedSemesters.includes(Number(subject.semester))
+        );
+
+      if (!isAssigned) {
+        throw new ApiError(403, "You are not assigned to this subject");
+      }
+    }
+
+    return;
+  }
+
+  if (role === "student") {
+    if (
+      user.role !== "student" ||
+      Number(user.currentSemester) !== Number(subject.semester) ||
+      !subjectBranches.includes(String(user.branch).toUpperCase())
+    ) {
+      throw new ApiError(403, "This subject is not available to your account");
+    }
+
+    return;
+  }
+
+  throw new ApiError(403, "Access to this subject is not permitted");
+};
+
+const findActiveSubject = async (subjectId) => {
+  try {
+    validateSubject(subjectId);
+  } catch {
+    throw new ApiError(400, "Invalid subject ID");
+  }
+
+  const subject = await Subject.findOne({
+    subjectId: subjectId.trim(),
+    isActive: true
+  }).lean();
+
+  if (!subject) {
+    throw new ApiError(404, "Subject not found or inactive");
+  }
+
+  return subject;
+};
+
+const chat = asyncHandler(async (req, res) => {
+  const { subject: subjectId, messages } = req.body || {};
+
+  const subject = await findActiveSubject(subjectId);
+  await verifySubjectAccess(req, subject);
+
+  if (
+    !Array.isArray(messages) ||
+    messages.length === 0 ||
+    messages.length > 12
+  ) {
     throw new ApiError(400, "Please provide between 1 and 12 chat messages");
   }
 
   const safeMessages = messages
-    .filter((message) =>
-      ["user", "assistant"].includes(message?.role) &&
-      typeof message?.content === "string"
+    .filter(
+      (message) =>
+        ["user", "assistant"].includes(message?.role) &&
+        typeof message?.content === "string"
     )
     .map((message) => ({
       role: message.role,
@@ -37,41 +143,11 @@ const chat = asyncHandler(async (req, res) => {
     throw new ApiError(400, "A student question is required");
   }
 
-  const subjectRecord = await Subject.findOne({
-    subjectId: subject,
-    isActive: true
-  }).lean();
-
-  if (!subjectRecord) {
-    throw new ApiError(404, "Subject not found or inactive");
-  }
-
-  if (req.auth.role === "teacher") {
-    const teacher = await User.findById(req.auth.sub)
-      .select("role assignedSubjects assignedSemesters")
-      .lean();
-
-    if (!teacher || teacher.role !== "teacher") {
-      throw new ApiError(403, "Teacher account is unavailable");
-    }
-
-    const hasSubjectAssignment =
-      (teacher.assignedSubjects || []).includes(subject);
-
-    const hasSemesterAssignment =
-      (teacher.assignedSemesters || []).includes(subjectRecord.semester);
-
-    if (!hasSubjectAssignment && !hasSemesterAssignment) {
-      throw new ApiError(403, "You are not assigned to this subject");
-    }
-  } else if (!["student", "admin", "superadmin"].includes(req.auth.role)) {
-    throw new ApiError(403, "Access to chat is not permitted");
-  }
-
   try {
     const result = await getAIChatAnswer({
-      semester: subjectRecord.semester,
-      subjectCode: subjectRecord.subjectCode,
+      semester: subject.semester,
+      subjectCode: subject.subjectCode,
+      subjectName: subject.title,
       moduleNumber: null,
       question: latestUserMessage
     });
@@ -84,26 +160,31 @@ const chat = asyncHandler(async (req, res) => {
     });
   } catch (error) {
     console.error("AI chat request failed:", error.message);
-    throw new ApiError(502, "AI chat service is temporarily unavailable. Please try again.");
+    throw new ApiError(
+      502,
+      "AI chat service is temporarily unavailable. Please try again."
+    );
   }
 });
 
 const image = asyncHandler(async (req, res) => {
-  const { subject, prompt } = req.body || {};
+  const { subject: subjectId, prompt } = req.body || {};
 
-  try {
-    validateSubject(subject);
-  } catch {
-    throw new ApiError(400, "Invalid subject");
-  }
+  const subject = await findActiveSubject(subjectId);
+  await verifySubjectAccess(req, subject);
 
   if (typeof prompt !== "string" || !prompt.trim()) {
     throw new ApiError(400, "An image prompt is required");
   }
 
-  let image;
+  let imageResult;
+
   try {
-    image = await generateImage({ subject, prompt });
+    imageResult = await generateImage({
+      subject: subjectId,
+      subjectTitle: subject.title,
+      prompt
+    });
   } catch (error) {
     if (error instanceof AIServiceError) {
       throw new ApiError(error.status, error.message);
@@ -111,7 +192,7 @@ const image = asyncHandler(async (req, res) => {
     throw error;
   }
 
-  res.json({ image });
+  res.json({ image: imageResult });
 });
 
 export { chat, image };
