@@ -52,7 +52,17 @@ const startServer = async () => {
     try {
       await connectDatabase();
     } catch (error) {
-      console.warn(`Database unavailable. Notes and authentication features may be limited: ${error.message}`);
+      console.warn("Database unavailable:", error.message);
+
+      if (error.reason?.servers) {
+        for (const [address, server] of error.reason.servers) {
+          console.warn(
+            "MongoDB server detail:",
+            address,
+            server.error?.message || server.type
+          );
+        }
+      }
     }
     app.listen(PORT, () => {
       console.log(`Example app listening at http://localhost:${PORT}`);
