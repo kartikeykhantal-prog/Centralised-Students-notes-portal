@@ -5,7 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import cookieParser from "cookie-parser";
 
-import { connectDatabase } from "./config/database.js";
+import { connectDatabase, getDiagnosticState } from "./config/database.js";
 import { validateAuthenticationConfig } from "./config/authentication.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 import authRoutes from "./routes/auth.js";
@@ -24,6 +24,10 @@ const FRONTEND_DIST = path.join(BACKEND_FOLDER, "..", "frontend", "dist");
 app.use(express.json());
 app.use(cookieParser());
 app.use(express.static(FRONTEND_DIST));
+
+// API routes
+// TEMPORARY: diagnostic endpoint, remove after Render TLS issue is resolved
+app.get("/__diagnostic", (req, res) => res.json(getDiagnosticState()));
 
 // API routes
 app.use(authRoutes);

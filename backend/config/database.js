@@ -5,10 +5,16 @@ const MONGODB_URI =
   process.env.MONGODB_URI ||
   "mongodb://127.0.0.1:27017/campusNotes";
 
-// --- TEMPORARY DIAGNOSTIC: remove after Render TLS issue is resolved ---
-// Tests a raw TLS handshake to one Atlas shard node, independent of Mongoose,
-// to isolate whether the failure is at the TLS/network layer or the driver layer.
 const ATLAS_DIAGNOSTIC_HOST = "ac-wmd8dp1-shard-00-00.n9ceq3m.mongodb.net";
+
+// --- TEMPORARY DIAGNOSTIC STATE: remove after Render TLS issue is resolved ---
+const diagnosticState = {
+  tls: "not run yet",
+  mongoose: "not run yet"
+};
+
+const getDiagnosticState = () => diagnosticState;
+// --- END TEMPORARY DIAGNOSTIC STATE ---
 
 const testMongoTls = () =>
   new Promise((resolve) => {
@@ -22,35 +28,36 @@ const testMongoTls = () =>
     socket.setTimeout(10000);
 
     socket.on("secureConnect", () => {
-      console.log("MongoDB TLS diagnostic: SUCCESS", {
-        protocol: socket.getProtocol(),
-        cipher: socket.getCipher()?.name
-      });
+      diagnosticState.tls = `SUCCESS: ${socket.getProtocol()} ${socket.getCipher()?.name}`;
       socket.end();
       resolve();
     });
 
     socket.on("error", (error) => {
-      console.error("MongoDB TLS diagnostic: FAILED -", error.message);
+      diagnosticState.tls = `FAILED: ${error.message}`;
       resolve();
     });
 
     socket.on("timeout", () => {
-      console.error("MongoDB TLS diagnostic: TIMEOUT");
+      diagnosticState.tls = "TIMEOUT";
       socket.destroy();
       resolve();
     });
   });
-// --- END TEMPORARY DIAGNOSTIC ---
 
 const connectDatabase = async () => {
   await testMongoTls();
 
-  await mongoose.connect(MONGODB_URI, {
-    serverSelectionTimeoutMS: 3000
-  });
-
-  console.log("MongoDB Connected");
+  try {
+    await mongoose.connect(MONGODB_URI, {
+      serverSelectionTimeoutMS: 3000
+    });
+    diagnosticState.mongoose = "SUCCESS";
+    console.log("MongoDB Connected");
+  } catch (error) {
+    diagnosticState.mongoose = `FAILED: ${error.message}`;
+    throw error;
+  }
 };
 
-export { connectDatabase };
+export { connectDatabase, getDiagnosticState };
