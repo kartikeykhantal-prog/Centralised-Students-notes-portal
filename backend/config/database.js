@@ -1,3 +1,4 @@
+
 import mongoose from "mongoose";
 import tls from "node:tls";
 
@@ -5,53 +6,74 @@ const MONGODB_URI =
   process.env.MONGODB_URI ||
   "mongodb://127.0.0.1:27017/campusNotes";
 
-const ATLAS_DIAGNOSTIC_HOST = "ac-wmd8dp1-shard-00-00.n9ceq3m.mongodb.net";
+const ATLAS_DIAGNOSTIC_HOSTS = [
+  "ac-wmd8dp1-shard-00-00.n9ceq3m.mongodb.net",
+  "ac-wmd8dp1-shard-00-01.n9ceq3m.mongodb.net",
+  "ac-wmd8dp1-shard-00-02.n9ceq3m.mongodb.net",
+];
 
 const diagnosticState = {
-  tls: "not run yet",
-  mongoose: "not run yet"
+  tls: {},
+  mongoose: "not run yet",
 };
 
 const getDiagnosticState = () => diagnosticState;
 
-const testMongoTls = () =>
+const testMongoTls = (host) =>
   new Promise((resolve) => {
+    let settled = false;
+
+    const finish = (result) => {
+      if (settled) return;
+      settled = true;
+      resolve(result);
+    };
+
     const socket = tls.connect({
-      host: ATLAS_DIAGNOSTIC_HOST,
+      host,
       port: 27017,
-      servername: ATLAS_DIAGNOSTIC_HOST,
+      servername: host,
       minVersion: "TLSv1.2",
-      family: 4 // force IPv4 — test for broken IPv6 path on Render
+      family: 4,
     });
 
     socket.setTimeout(10000);
 
     socket.on("secureConnect", () => {
-      diagnosticState.tls = `SUCCESS: ${socket.getProtocol()} ${socket.getCipher()?.name}`;
+      const result =
+        `SUCCESS: ${socket.getProtocol()} ` +
+        `${socket.getCipher()?.name}`;
+
       socket.end();
-      resolve();
+      finish(result);
     });
 
     socket.on("error", (error) => {
-      diagnosticState.tls = `FAILED: ${error.message}`;
-      resolve();
+      finish(`FAILED: ${error.message}`);
     });
 
     socket.on("timeout", () => {
-      diagnosticState.tls = "TIMEOUT";
       socket.destroy();
-      resolve();
+      finish("TIMEOUT");
     });
   });
 
 const connectDatabase = async () => {
-  await testMongoTls();
+  for (const host of ATLAS_DIAGNOSTIC_HOSTS) {
+    diagnosticState.tls[host] = await testMongoTls(host);
+    console.log(
+      "MongoDB TLS diagnostic:",
+      host,
+      diagnosticState.tls[host]
+    );
+  }
 
   try {
     await mongoose.connect(MONGODB_URI, {
-      serverSelectionTimeoutMS: 3000,
-      family: 4 // force IPv4 for the real connection too
+      serverSelectionTimeoutMS: 5000,
+      family: 4,
     });
+
     diagnosticState.mongoose = "SUCCESS";
     console.log("MongoDB Connected");
   } catch (error) {
