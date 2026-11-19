@@ -137,7 +137,12 @@ export const api = {
     }),
 
   // Academic management
-  getSemesters: () => request("/semesters"),
+  getSemesters: (branchCode) =>
+    request(
+      branchCode
+        ? `/semesters?branch=${encodeURIComponent(branchCode)}`
+        : "/semesters"
+    ),
 
   createSubject: (data) =>
     request("/subjects", {

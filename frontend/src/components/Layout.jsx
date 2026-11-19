@@ -37,11 +37,11 @@ export const Layout = ({ children, user, setUser }) => {
   const role = user?.role;
   const isSuperAdmin = ["admin", "superadmin"].includes(role);
 
+  // Admin sidebar: Semesters removed.
   const navigation = isSuperAdmin
     ? [
         { label: "Dashboard", path: "/admin-dashboard", icon: LayoutDashboard },
         { label: "Teachers", path: "/teacher-management", icon: Users },
-        { label: "Semesters", path: "/semesters", icon: GraduationCap },
         { label: "Notes Library", path: "/notes", icon: Library }
       ]
     : role === "teacher"
@@ -78,7 +78,9 @@ export const Layout = ({ children, user, setUser }) => {
               <span className="brand-icon">
                 <GraduationCap size={23} />
               </span>
-              <span>Campus<span className="brand-highlight">Notes</span></span>
+              <span>
+                Campus<span className="brand-highlight">Notes</span>
+              </span>
             </Link>
 
             <div className="public-nav-links">
@@ -89,11 +91,25 @@ export const Layout = ({ children, user, setUser }) => {
             </div>
 
             <div className="public-nav-actions">
-              <button className="icon-button" onClick={toggleTheme} type="button">
-                {theme === "dark" ? <Sun size={19} /> : <Moon size={19} />}
+              <button
+                className="icon-button"
+                onClick={toggleTheme}
+                type="button"
+              >
+                {theme === "dark" ? (
+                  <Sun size={19} />
+                ) : (
+                  <Moon size={19} />
+                )}
               </button>
-              <Link className="nav-signin" to="/login">Sign in</Link>
-              <Link className="nav-get-started" to="/login">Get started</Link>
+
+              <Link className="nav-signin" to="/login">
+                Sign in
+              </Link>
+
+              <Link className="nav-get-started" to="/login">
+                Get started
+              </Link>
             </div>
           </div>
         </nav>
@@ -117,12 +133,22 @@ export const Layout = ({ children, user, setUser }) => {
         />
       )}
 
-      <aside className={`dashboard-sidebar ${mobileMenuOpen ? "sidebar-open" : ""}`}>
-        <Link className="sidebar-brand" to="/" onClick={closeMobileMenu}>
+      <aside
+        className={`dashboard-sidebar ${
+          mobileMenuOpen ? "sidebar-open" : ""
+        }`}
+      >
+        <Link
+          className="sidebar-brand"
+          to="/"
+          onClick={closeMobileMenu}
+        >
           <span className="brand-icon">
             <GraduationCap size={23} />
           </span>
-          <span>Campus<span className="brand-highlight">Notes</span></span>
+          <span>
+            Campus<span className="brand-highlight">Notes</span>
+          </span>
         </Link>
 
         <div className="sidebar-section-label">WORKSPACE</div>
@@ -134,12 +160,17 @@ export const Layout = ({ children, user, setUser }) => {
               to={path}
               onClick={closeMobileMenu}
               className={({ isActive }) =>
-                `sidebar-link ${isActive ? "sidebar-link-active" : ""}`
+                `sidebar-link ${
+                  isActive ? "sidebar-link-active" : ""
+                }`
               }
             >
               <Icon size={19} strokeWidth={1.8} />
               <span>{label}</span>
-              <ChevronRight className="sidebar-chevron" size={15} />
+              <ChevronRight
+                className="sidebar-chevron"
+                size={15}
+              />
             </NavLink>
           ))}
         </nav>
@@ -149,13 +180,19 @@ export const Layout = ({ children, user, setUser }) => {
             <div className="user-avatar">
               <UserCircle size={25} />
             </div>
+
             <div className="sidebar-user-info">
               <strong>{user?.username || "User"}</strong>
-              <span>{role === "admin" ? "Super Admin" : role}</span>
+              <span>
+                {role === "admin" ? "Super Admin" : role}
+              </span>
             </div>
           </div>
 
-          <button className="sidebar-logout" onClick={handleLogout}>
+          <button
+            className="sidebar-logout"
+            onClick={handleLogout}
+          >
             <LogOut size={18} />
             <span>Sign out</span>
           </button>
@@ -170,12 +207,22 @@ export const Layout = ({ children, user, setUser }) => {
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
               aria-label="Toggle navigation"
             >
-              {mobileMenuOpen ? <X size={21} /> : <Menu size={21} />}
+              {mobileMenuOpen ? (
+                <X size={21} />
+              ) : (
+                <Menu size={21} />
+              )}
             </button>
+
             <div>
-              <div className="topbar-eyebrow">CAMPUS NOTES / WORKSPACE</div>
+              <div className="topbar-eyebrow">
+                CAMPUS NOTES / WORKSPACE
+              </div>
+
               <h2>
-                {navigation.find(item => item.path === location.pathname)?.label || "Workspace"}
+                {navigation.find(
+                  (item) => item.path === location.pathname
+                )?.label || "Workspace"}
               </h2>
             </div>
           </div>
@@ -187,15 +234,23 @@ export const Layout = ({ children, user, setUser }) => {
               type="button"
               aria-label="Toggle theme"
             >
-              {theme === "dark" ? <Sun size={19} /> : <Moon size={19} />}
+              {theme === "dark" ? (
+                <Sun size={19} />
+              ) : (
+                <Moon size={19} />
+              )}
             </button>
+
             <div className="topbar-profile">
               <div className="profile-avatar">
                 {(user?.username || "U").charAt(0).toUpperCase()}
               </div>
+
               <div className="profile-details">
                 <strong>{user?.username}</strong>
-                <span>{isSuperAdmin ? "Super Admin" : role}</span>
+                <span>
+                  {isSuperAdmin ? "Super Admin" : role}
+                </span>
               </div>
             </div>
           </div>
