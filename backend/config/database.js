@@ -34,7 +34,7 @@ const testMongoTls = (host) =>
       port: 27017,
       servername: host,
       minVersion: "TLSv1.2",
-      family: 4,
+      rejectUnauthorized: true,
     });
 
     socket.setTimeout(10000);
@@ -61,6 +61,7 @@ const testMongoTls = (host) =>
 const connectDatabase = async () => {
   for (const host of ATLAS_DIAGNOSTIC_HOSTS) {
     diagnosticState.tls[host] = await testMongoTls(host);
+
     console.log(
       "MongoDB TLS diagnostic:",
       host,
@@ -70,8 +71,7 @@ const connectDatabase = async () => {
 
   try {
     await mongoose.connect(MONGODB_URI, {
-      serverSelectionTimeoutMS: 5000,
-      family: 4,
+      serverSelectionTimeoutMS: 10000,
     });
 
     diagnosticState.mongoose = "SUCCESS";

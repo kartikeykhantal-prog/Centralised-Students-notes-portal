@@ -6,12 +6,12 @@ import {
   useLocation,
   useNavigate
 } from "react-router-dom";
+
 import {
   BookOpen,
   LayoutDashboard,
   Library,
   MessageCircle,
-  Settings,
   Users,
   GraduationCap,
   LogOut,
@@ -19,7 +19,6 @@ import {
   Moon,
   Menu,
   X,
-  UserCircle,
   ChevronRight
 } from "lucide-react";
 
@@ -30,31 +29,78 @@ export const Layout = ({ children, user, setUser }) => {
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
+
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const isLoggedIn = Boolean(user);
-
   const role = user?.role;
   const isSuperAdmin = ["admin", "superadmin"].includes(role);
 
-  // Admin sidebar: Semesters removed.
+  const username = user?.username || "User";
+  const userInitial = username.charAt(0).toUpperCase();
+
+  const roleLabel = isSuperAdmin
+    ? "Super Admin"
+    : role === "teacher"
+      ? "Teacher"
+      : role === "student"
+        ? "Student"
+        : role || "User";
+
+  // Preserve the existing role-based navigation.
   const navigation = isSuperAdmin
     ? [
-        { label: "Dashboard", path: "/admin-dashboard", icon: LayoutDashboard },
-        { label: "Teachers", path: "/teacher-management", icon: Users },
-        { label: "Notes Library", path: "/notes", icon: Library }
+        {
+          label: "Dashboard",
+          path: "/admin-dashboard",
+          icon: LayoutDashboard
+        },
+        {
+          label: "Teachers",
+          path: "/teacher-management",
+          icon: Users
+        },
+        {
+          label: "Notes Library",
+          path: "/notes",
+          icon: Library
+        }
       ]
     : role === "teacher"
-    ? [
-        { label: "Dashboard", path: "/teacher-dashboard", icon: LayoutDashboard },
-        { label: "My Subjects", path: "/teacher-subjects", icon: BookOpen }
-      ]
-    : [
-        { label: "Dashboard", path: "/student-dashboard", icon: LayoutDashboard },
-        { label: "Semesters", path: "/semesters", icon: GraduationCap },
-        { label: "Notes Library", path: "/notes", icon: Library },
-        { label: "AI Assistant", path: "/ai-assistant", icon: MessageCircle }
-      ];
+      ? [
+          {
+            label: "Dashboard",
+            path: "/teacher-dashboard",
+            icon: LayoutDashboard
+          },
+          {
+            label: "My Subjects",
+            path: "/teacher-subjects",
+            icon: BookOpen
+          }
+        ]
+      : [
+          {
+            label: "Dashboard",
+            path: "/student-dashboard",
+            icon: LayoutDashboard
+          },
+          {
+            label: "Semesters",
+            path: "/semesters",
+            icon: GraduationCap
+          },
+          {
+            label: "Notes Library",
+            path: "/notes",
+            icon: Library
+          },
+          {
+            label: "AI Assistant",
+            path: "/ai-assistant",
+            icon: MessageCircle
+          }
+        ];
 
   const handleLogout = async () => {
     try {
@@ -67,34 +113,73 @@ export const Layout = ({ children, user, setUser }) => {
     }
   };
 
-  const closeMobileMenu = () => setMobileMenuOpen(false);
+  const closeMobileMenu = () => {
+    setMobileMenuOpen(false);
+  };
 
+  const toggleMobileMenu = () => {
+    setMobileMenuOpen((previous) => !previous);
+  };
+
+  const activePage = navigation.find(
+    (item) =>
+      location.pathname === item.path ||
+      location.pathname.startsWith(`${item.path}/`)
+  );
+
+  const pageTitle = activePage?.label || "Workspace";
+
+  // Public website layout.
   if (!isLoggedIn) {
     return (
       <div className="app-shell public-shell">
         <nav className="public-nav">
           <div className="public-nav-inner">
+
             <Link className="brand-logo" to="/">
               <span className="brand-icon">
                 <GraduationCap size={23} />
               </span>
+
               <span>
                 Campus<span className="brand-highlight">Notes</span>
               </span>
             </Link>
 
             <div className="public-nav-links">
-              <NavLink to="/">Home</NavLink>
-              <NavLink to="/notes">Notes</NavLink>
-              <NavLink to="/about">About</NavLink>
-              <NavLink to="/contact">Contact</NavLink>
+              <NavLink to="/" end>
+                Home
+              </NavLink>
+
+              <NavLink to="/notes">
+                Notes
+              </NavLink>
+
+              <NavLink to="/about">
+                About
+              </NavLink>
+
+              <NavLink to="/contact">
+                Contact
+              </NavLink>
             </div>
 
             <div className="public-nav-actions">
+
               <button
                 className="icon-button"
                 onClick={toggleTheme}
                 type="button"
+                aria-label={
+                  theme === "dark"
+                    ? "Switch to light mode"
+                    : "Switch to dark mode"
+                }
+                title={
+                  theme === "dark"
+                    ? "Light mode"
+                    : "Dark mode"
+                }
               >
                 {theme === "dark" ? (
                   <Sun size={19} />
@@ -110,11 +195,14 @@ export const Layout = ({ children, user, setUser }) => {
               <Link className="nav-get-started" to="/login">
                 Get started
               </Link>
+
             </div>
           </div>
         </nav>
 
-        <main className="page-content">{children}</main>
+        <main className="page-content">
+          {children}
+        </main>
 
         <footer className="public-footer">
           © 2026 Campus Notes · Built for better learning
@@ -123,13 +211,16 @@ export const Layout = ({ children, user, setUser }) => {
     );
   }
 
+  // Authenticated dashboard layout.
   return (
     <div className="dashboard-shell">
+
       {mobileMenuOpen && (
         <button
           className="sidebar-overlay"
           onClick={closeMobileMenu}
           aria-label="Close navigation"
+          type="button"
         />
       )}
 
@@ -137,7 +228,9 @@ export const Layout = ({ children, user, setUser }) => {
         className={`dashboard-sidebar ${
           mobileMenuOpen ? "sidebar-open" : ""
         }`}
+        aria-label="Dashboard navigation"
       >
+
         <Link
           className="sidebar-brand"
           to="/"
@@ -146,14 +239,18 @@ export const Layout = ({ children, user, setUser }) => {
           <span className="brand-icon">
             <GraduationCap size={23} />
           </span>
+
           <span>
             Campus<span className="brand-highlight">Notes</span>
           </span>
         </Link>
 
-        <div className="sidebar-section-label">WORKSPACE</div>
+        <div className="sidebar-section-label">
+          WORKSPACE
+        </div>
 
         <nav className="sidebar-navigation">
+
           {navigation.map(({ label, path, icon: Icon }) => (
             <NavLink
               key={path}
@@ -165,47 +262,68 @@ export const Layout = ({ children, user, setUser }) => {
                 }`
               }
             >
-              <Icon size={19} strokeWidth={1.8} />
+              <Icon
+                size={19}
+                strokeWidth={1.8}
+              />
+
               <span>{label}</span>
+
               <ChevronRight
                 className="sidebar-chevron"
                 size={15}
               />
             </NavLink>
           ))}
+
         </nav>
 
         <div className="sidebar-bottom">
+
           <div className="sidebar-user-card">
-            <div className="user-avatar">
-              <UserCircle size={25} />
+
+            <div
+              className="user-avatar"
+              aria-label={`${username}'s avatar`}
+            >
+              {userInitial}
             </div>
 
             <div className="sidebar-user-info">
-              <strong>{user?.username || "User"}</strong>
-              <span>
-                {role === "admin" ? "Super Admin" : role}
-              </span>
+              <strong>{username}</strong>
+              <span>{roleLabel}</span>
             </div>
+
           </div>
 
           <button
             className="sidebar-logout"
             onClick={handleLogout}
+            type="button"
           >
             <LogOut size={18} />
             <span>Sign out</span>
           </button>
+
         </div>
       </aside>
 
       <div className="dashboard-main">
+
         <header className="dashboard-topbar">
+
           <div className="topbar-left">
+
             <button
               className="mobile-menu-button"
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              aria-label="Toggle navigation"
+              onClick={toggleMobileMenu}
+              aria-label={
+                mobileMenuOpen
+                  ? "Close navigation"
+                  : "Open navigation"
+              }
+              aria-expanded={mobileMenuOpen}
+              type="button"
             >
               {mobileMenuOpen ? (
                 <X size={21} />
@@ -219,20 +337,27 @@ export const Layout = ({ children, user, setUser }) => {
                 CAMPUS NOTES / WORKSPACE
               </div>
 
-              <h2>
-                {navigation.find(
-                  (item) => item.path === location.pathname
-                )?.label || "Workspace"}
-              </h2>
+              <h2>{pageTitle}</h2>
             </div>
+
           </div>
 
           <div className="topbar-actions">
+
             <button
               className="icon-button"
               onClick={toggleTheme}
               type="button"
-              aria-label="Toggle theme"
+              aria-label={
+                theme === "dark"
+                  ? "Switch to light mode"
+                  : "Switch to dark mode"
+              }
+              title={
+                theme === "dark"
+                  ? "Light mode"
+                  : "Dark mode"
+              }
             >
               {theme === "dark" ? (
                 <Sun size={19} />
@@ -242,23 +367,25 @@ export const Layout = ({ children, user, setUser }) => {
             </button>
 
             <div className="topbar-profile">
+
               <div className="profile-avatar">
-                {(user?.username || "U").charAt(0).toUpperCase()}
+                {userInitial}
               </div>
 
               <div className="profile-details">
-                <strong>{user?.username}</strong>
-                <span>
-                  {isSuperAdmin ? "Super Admin" : role}
-                </span>
+                <strong>{username}</strong>
+                <span>{roleLabel}</span>
               </div>
+
             </div>
+
           </div>
         </header>
 
         <main className="dashboard-content">
           {children}
         </main>
+
       </div>
     </div>
   );

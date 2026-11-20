@@ -193,18 +193,31 @@ const getSemesters = asyncHandler(async (req, res) => {
       .lean();
 
     if (!student || student.role !== "student" || !student.branch) {
-      throw new ApiError(403, "Your account does not have a branch assigned. Contact the administrator.");
+      throw new ApiError(
+        403,
+        "Your account does not have a branch assigned. Contact the administrator."
+      );
     }
 
     const branch = student.branch.trim().toUpperCase();
     const currentSemester = Number(student.currentSemester);
 
-    if (!Number.isInteger(currentSemester) || currentSemester < 1 || currentSemester > 8) {
-      throw new ApiError(403, "Your current semester is not configured. Contact the administrator.");
+    if (
+      !Number.isInteger(currentSemester) ||
+      currentSemester < 1 ||
+      currentSemester > 8
+    ) {
+      throw new ApiError(
+        403,
+        "Your current semester is not configured. Contact the administrator."
+      );
     }
 
     if (!await Branch.exists({ code: branch, isActive: true })) {
-      throw new ApiError(403, "Your branch is inactive or unavailable. Contact the administrator.");
+      throw new ApiError(
+        403,
+        "Your branch is inactive or unavailable. Contact the administrator."
+      );
     }
 
     const firstSemester = Math.floor((currentSemester - 1) / 2) * 2 + 1;
@@ -215,6 +228,7 @@ const getSemesters = asyncHandler(async (req, res) => {
     );
 
     subjectFilter.semester = { $in: academicYearSemesters };
+
     subjectFilter.$and = [{
       $or: [
         { branchCodes: [branch] },
@@ -241,11 +255,46 @@ const getSemesters = asyncHandler(async (req, res) => {
     }
 
     const assignments = await getEffectiveAssignments(teacher);
+
     const ids = assignments.flatMap((item) =>
       (item.branches || []).flatMap((branch) => branch.subjects || [])
     );
 
     subjectFilter.subjectId = { $in: [...new Set(ids)] };
+  } else if (["admin", "superadmin"].includes(req.auth.role)) {
+    const branchCode =
+      typeof req.query.branch === "string"
+        ? req.query.branch.trim().toUpperCase()
+        : "";
+
+    // No branch parameter: return all subjects for dashboard statistics.
+    if (branchCode) {
+      const branchExists = await Branch.exists({
+        code: branchCode,
+        isActive: true
+      });
+
+      if (!branchExists) {
+        throw new ApiError(404, "Selected branch not found or inactive");
+      }
+
+      subjectFilter.$and = [{
+        $or: [
+          { branchCodes: branchCode },
+          {
+            $and: [
+              { branch: branchCode },
+              {
+                $or: [
+                  { branchCodes: { $exists: false } },
+                  { branchCodes: { $size: 0 } }
+                ]
+              }
+            ]
+          }
+        ]
+      }];
+    }
   }
 
   const subjects = await Subject.find(subjectFilter)
@@ -259,7 +308,9 @@ const getSemesters = asyncHandler(async (req, res) => {
     )
   }));
 
-  res.status(200).json(new ApiResponse(200, data, "Academic data fetched"));
+  res.status(200).json(
+    new ApiResponse(200, data, "Academic data fetched")
+  );
 });
 
 const createSemester = asyncHandler(async (req, res) => {

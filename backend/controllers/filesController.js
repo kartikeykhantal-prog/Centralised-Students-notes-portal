@@ -218,14 +218,16 @@ const listNotes = asyncHandler(async (req, res) => {
     .lean();
 
   const uploaderIds = [...new Set(
-    notes.map((note) => note.uploadedBy).filter(Boolean)
-  )];
+    notes
+        .map((note) => String(note.uploadedBy || ""))
+        .filter((id) => /^[a-fA-F0-9]{24}$/.test(id))
+    )];
 
-  const users = uploaderIds.length
-    ? await User.find({ _id: { $in: uploaderIds } })
-        .select("name username role")
-        .lean()
-    : [];
+    const users = uploaderIds.length
+      ? await User.find({ _id: { $in: uploaderIds } })
+          .select("name username role")
+          .lean()
+      : [];
 
   const userMap = new Map(
     users.map((user) => [String(user._id), user])
