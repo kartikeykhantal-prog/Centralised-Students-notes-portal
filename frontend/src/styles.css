@@ -1536,10 +1536,16 @@ input[type="checkbox"], input[type="radio"] {
    15. AI CHATBOT (SubjectChat.jsx)
    -------------------------------------------------------------------------- */
 
+
+/* --------------------------------------------------------------------------
+   15. AI CHATBOT (SubjectChat.jsx)
+   -------------------------------------------------------------------------- */
+
 .subject-chat {
   display: flex;
   flex-direction: column;
   height: min(720px, calc(100vh - 160px));
+  min-height: 480px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-xl);
@@ -1556,34 +1562,65 @@ input[type="checkbox"], input[type="radio"] {
   border-bottom: 1px solid var(--border);
   background: var(--surface-muted);
 }
-.chat-title-group { display: flex; align-items: center; gap: 12px; }
-.chat-avatar, .chat-message-avatar {
+
+.chat-title-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.chat-avatar,
+.chat-message-avatar {
   display: grid;
   place-items: center;
   width: 36px;
   height: 36px;
+  min-width: 36px;
   border-radius: var(--radius-full);
   background: linear-gradient(135deg, var(--accent), var(--accent-2));
   color: #fff;
   flex-shrink: 0;
 }
-.chat-title-line { font-size: 14.5px; font-weight: 700; }
-.chat-status { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
-.chat-status::before {
-  content: "";
-  width: 7px; height: 7px;
+
+.chat-title-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14.5px;
+  font-weight: 700;
+}
+
+.chat-status {
+  font-size: 12px;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.chat-status i {
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   background: var(--success);
 }
-.chat-actions { display: flex; gap: 8px; }
+
+.chat-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 
 .chat-messages {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 20px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 18px;
   background:
     radial-gradient(circle at 15% 0%, var(--accent-soft), transparent 35%),
     var(--page-bg);
@@ -1591,69 +1628,172 @@ input[type="checkbox"], input[type="radio"] {
 
 .chat-message {
   display: flex;
+  align-items: flex-start;
   gap: 10px;
-  max-width: 78%;
+  width: fit-content;
+  max-width: min(82%, 760px);
+  min-width: 0;
   animation: fade-in var(--speed) var(--ease);
 }
-.chat-message.user, .chat-message[data-role="user"] {
+
+.chat-message.user,
+.chat-message[data-role="user"] {
   margin-left: auto;
   flex-direction: row-reverse;
 }
-.chat-message .markdown-content,
-.chat-message > div:last-child {
+
+.chat-message .markdown-content {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: normal;
   background: var(--surface);
+  color: var(--text);
   border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
+  border-radius: 16px 16px 16px 4px;
   padding: 13px 16px;
   font-size: 14px;
-  line-height: 1.6;
+  line-height: 1.7;
   box-shadow: var(--shadow-sm);
 }
-.chat-message.user .markdown-content,
-.chat-message.user > div:last-child {
+
+.chat-message.user .markdown-content {
   background: linear-gradient(135deg, var(--accent), var(--accent-hover));
   color: #fff;
   border-color: transparent;
+  border-radius: 16px 16px 4px 16px;
 }
-.markdown-content pre {
+
+/* Fix inherited paragraph colors inside Markdown messages */
+.chat-message .markdown-content p,
+.chat-message .markdown-content li,
+.chat-message .markdown-content strong,
+.chat-message .markdown-content em,
+.chat-message .markdown-content blockquote {
+  color: inherit;
+}
+
+.chat-message .markdown-content > :first-child {
+  margin-top: 0;
+}
+
+.chat-message .markdown-content > :last-child {
+  margin-bottom: 0;
+}
+
+.chat-message .markdown-content p {
+  margin: 0 0 10px;
+}
+
+.chat-message .markdown-content ul,
+.chat-message .markdown-content ol {
+  padding-left: 22px;
+  margin: 8px 0;
+}
+
+.chat-message .markdown-content li {
+  margin-bottom: 5px;
+}
+
+.chat-message .markdown-content a {
+  color: var(--accent);
+  text-decoration: underline;
+  overflow-wrap: anywhere;
+}
+
+.chat-message.user .markdown-content a {
+  color: #fff;
+}
+
+.chat-message .markdown-content h1,
+.chat-message .markdown-content h2,
+.chat-message .markdown-content h3,
+.chat-message .markdown-content h4 {
+  color: inherit;
+  margin: 12px 0 8px;
+}
+
+.chat-message .markdown-content pre {
+  max-width: 100%;
+  overflow-x: auto;
   background: var(--surface-sunken);
+  color: var(--text);
+  border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   padding: 12px;
-  overflow-x: auto;
   font-family: var(--font-mono);
   font-size: 13px;
 }
-.markdown-content code {
+
+.chat-message .markdown-content code {
   font-family: var(--font-mono);
   background: var(--surface-sunken);
+  color: var(--text);
   padding: 2px 6px;
   border-radius: 5px;
   font-size: 0.92em;
 }
-.markdown-content pre code { background: none; padding: 0; }
 
-.typing-dots { display: inline-flex; gap: 4px; align-items: center; padding: 4px 2px; }
-.typing-dots span {
-  width: 6px; height: 6px;
+.chat-message .markdown-content pre code {
+  background: none;
+  color: inherit;
+  padding: 0;
+}
+
+.chat-message.user .markdown-content code {
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+}
+
+.typing-dots {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  padding: 13px 16px;
+  margin: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+}
+
+.typing-dots i {
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
-  background: var(--faint);
+  background: var(--muted);
   animation: bounce-dot 1.2s infinite ease-in-out;
 }
-.typing-dots span:nth-child(2) { animation-delay: .15s; }
-.typing-dots span:nth-child(3) { animation-delay: .3s; }
 
-.chat-suggestions { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 20px 14px; }
+.typing-dots i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.typing-dots i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+.chat-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 20px 14px;
+}
+
 .chat-suggestions button {
   padding: 7px 14px;
   border-radius: var(--radius-full);
   border: 1.5px solid var(--border);
   background: var(--surface);
   font-size: 12.5px;
-  color: var(--muted);
+  color: var(--text);
   cursor: pointer;
   transition: all var(--speed) var(--ease);
 }
-.chat-suggestions button:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+
+.chat-suggestions button:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
 
 .chat-form {
   display: flex;
@@ -1663,12 +1803,95 @@ input[type="checkbox"], input[type="radio"] {
   border-top: 1px solid var(--border);
   background: var(--surface);
 }
-.chat-input-wrap { flex: 1; display: flex; flex-direction: column; gap: 4px; }
-.chat-input-wrap textarea { min-height: 44px; max-height: 140px; }
-.chat-character-count { font-size: 11px; color: var(--faint); text-align: right; }
-.chat-footer-note { padding: 0 20px 12px; font-size: 11px; color: var(--faint); text-align: center; }
-.chat-image-result { border-radius: var(--radius-md); overflow: hidden; margin-top: 10px; max-width: 100%; box-shadow: var(--shadow-sm); }
-.chat-image-result img { display: block; max-width: 100%; }
+
+.chat-input-wrap {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.chat-input-wrap textarea {
+  width: 100%;
+  min-height: 44px;
+  max-height: 140px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  resize: vertical;
+}
+
+.chat-input-wrap textarea::placeholder {
+  color: var(--muted);
+}
+
+.chat-character-count {
+  font-size: 11px;
+  color: var(--muted);
+  text-align: right;
+}
+
+.chat-footer-note {
+  padding: 0 20px 12px;
+  font-size: 11px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.chat-image-result {
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  margin: 10px 20px;
+  max-width: calc(100% - 40px);
+  box-shadow: var(--shadow-sm);
+}
+
+.chat-image-result img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.chat-error {
+  color: var(--danger);
+  padding: 8px 20px;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+  .subject-chat {
+    height: calc(100dvh - 150px);
+    min-height: 420px;
+    border-radius: var(--radius-md);
+  }
+
+  .subject-chat-heading {
+    padding: 12px;
+  }
+
+  .chat-message {
+    max-width: 94%;
+  }
+
+  .chat-messages {
+    padding: 14px 10px;
+  }
+
+  .chat-form {
+    padding: 10px;
+  }
+
+  .chat-suggestions {
+    padding: 0 10px 12px;
+  }
+
+  .chat-title-group {
+    gap: 8px;
+  }
+}
+
 
 /* --------------------------------------------------------------------------
    16. HEADER NOTES / MISC SMALL BITS
@@ -1687,3 +1910,126 @@ input[type="checkbox"], input[type="radio"] {
   .notes-panel { gap: 18px; }
   .chat-message { max-width: 90%; }
 }
+/* ==========================================================================
+   PHASE 3 ADDITIONS — append this block to the end of frontend/src/styles.css
+   (Login / About / Contact pages). Nothing above needs to change.
+   ========================================================================== */
+
+/* Login: each label+input pair wrapped in .auth-field for tighter grouping */
+.auth-field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.auth-card { gap: 18px; }
+.auth-field label { font-size: 13px; font-weight: 600; color: var(--muted); }
+
+/* Login: Student / Teacher / Admin segmented switch */
+.auth-mode-switch {
+  display: flex;
+  padding: 4px;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  gap: 4px;
+}
+.auth-mode-switch button {
+  flex: 1;
+  padding: 8px 10px;
+  border: none;
+  border-radius: calc(var(--radius-md) - 3px);
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--speed) var(--ease);
+}
+.auth-mode-switch button:hover { color: var(--text); }
+.auth-mode-switch button.active {
+  background: var(--surface);
+  color: var(--accent);
+  box-shadow: var(--shadow-sm);
+}
+
+/* Login: "New student? Create an account" text-button */
+.auth-switch {
+  background: none;
+  border: none;
+  padding: 2px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+  cursor: pointer;
+  text-align: center;
+}
+.auth-switch:hover { text-decoration: underline; }
+
+/* About: "Why Campus Notes" section, rebuilt as an icon list.
+   Overrides the width/margin/z-index .why-band originally shared with
+   .feature-band in styles.css, since it's now a card inside .content-band
+   rather than a full-width section sitting under the hero. */
+.why-band {
+  width: auto;
+  margin: 0;
+  padding-bottom: 0;
+  position: static;
+  z-index: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  padding: 36px 32px;
+  text-align: left;
+  box-shadow: var(--shadow-sm);
+}
+.why-band > h2 {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--accent);
+  margin-bottom: 18px;
+}
+.why-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px;
+}
+.why-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px;
+  border-radius: var(--radius-md);
+  background: var(--surface-muted);
+}
+.why-icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-full);
+  background: var(--success-soft);
+  color: var(--success);
+  flex-shrink: 0;
+}
+.why-item p { color: var(--text); font-size: 13.5px; }
+
+/* Contact: icon-led contact links */
+.contact-info-react {
+  gap: 14px;
+}
+.contact-info-react a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  color: var(--text);
+  font-size: 14px;
+  transition: background var(--speed) var(--ease), color var(--speed) var(--ease);
+}
+.contact-info-react a:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.contact-info-react a svg { color: var(--accent); flex-shrink: 0; }
