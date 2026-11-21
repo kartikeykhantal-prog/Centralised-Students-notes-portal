@@ -1,8 +1,12 @@
+
 import { Subject, User } from "../models.js";
 import { validateSubject } from "../middleware/upload.js";
 import { ApiError } from "../utils/apiError.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
-import { AIServiceError, generateImage } from "../utils/aiService.js";
+import {
+  AIServiceError,
+  generateImage
+} from "../utils/aiService.js";
 import { getAIChatAnswer } from "../services/aiService.js";
 
 const getSubjectBranches = (subject) =>
@@ -54,7 +58,10 @@ const verifySubjectAccess = async (req, subject) => {
       );
 
       if (!isAssigned) {
-        throw new ApiError(403, "You are not assigned to this subject");
+        throw new ApiError(
+          403,
+          "You are not assigned to this subject"
+        );
       }
     } else {
       // Compatibility for older teacher accounts.
@@ -68,7 +75,10 @@ const verifySubjectAccess = async (req, subject) => {
         );
 
       if (!isAssigned) {
-        throw new ApiError(403, "You are not assigned to this subject");
+        throw new ApiError(
+          403,
+          "You are not assigned to this subject"
+        );
       }
     }
 
@@ -81,13 +91,19 @@ const verifySubjectAccess = async (req, subject) => {
       Number(user.currentSemester) !== Number(subject.semester) ||
       !subjectBranches.includes(String(user.branch).toUpperCase())
     ) {
-      throw new ApiError(403, "This subject is not available to your account");
+      throw new ApiError(
+        403,
+        "This subject is not available to your account"
+      );
     }
 
     return;
   }
 
-  throw new ApiError(403, "Access to this subject is not permitted");
+  throw new ApiError(
+    403,
+    "Access to this subject is not permitted"
+  );
 };
 
 const findActiveSubject = async (subjectId) => {
@@ -120,7 +136,10 @@ const chat = asyncHandler(async (req, res) => {
     messages.length === 0 ||
     messages.length > 12
   ) {
-    throw new ApiError(400, "Please provide between 1 and 12 chat messages");
+    throw new ApiError(
+      400,
+      "Please provide between 1 and 12 chat messages"
+    );
   }
 
   const safeMessages = messages
@@ -159,10 +178,15 @@ const chat = asyncHandler(async (req, res) => {
       cached: result.cached || false
     });
   } catch (error) {
-    console.error("AI chat request failed:", error.message);
+    console.error(
+      "AI chat request failed:",
+      error?.stack || error?.message || error
+    );
+
+    // TEMPORARY DIAGNOSTIC: remove the detailed message after debugging.
     throw new ApiError(
       502,
-      "AI chat service is temporarily unavailable. Please try again."
+      `AI diagnostic: ${error?.message || "Unknown AI service error"}`
     );
   }
 });
@@ -189,6 +213,7 @@ const image = asyncHandler(async (req, res) => {
     if (error instanceof AIServiceError) {
       throw new ApiError(error.status, error.message);
     }
+
     throw error;
   }
 
