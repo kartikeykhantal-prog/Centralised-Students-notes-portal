@@ -156,17 +156,6 @@ export const AdminDashboard = ({ user }) => {
           </span>
         </Link>
 
-        <Link to="/semesters" className="quick-access-card">
-          <div className="quick-card-icon purple">
-            <GraduationCap size={25} />
-          </div>
-          <h3>Academic Management</h3>
-          <p>Organise semesters, subjects and academic information.</p>
-          <span className="quick-card-link">
-            Manage academics <ArrowRight size={16} />
-          </span>
-        </Link>
-
         <Link to="/notes" className="quick-access-card">
           <div className="quick-card-icon orange">
             <BookOpen size={25} />
