@@ -3182,3 +3182,37 @@ input[type="checkbox"], input[type="radio"] {
     transition: none;
   }
 }
+
+/* Premium purple theme — Notes / Subject Library only */
+.notes-page-content {
+  --accent: #6255e7;
+  --accent-hover: #5143d0;
+  --accent-active: #5143d0;
+  --accent-2: #8b7cf6;
+  --accent-soft: rgba(98, 85, 231, 0.11);
+}
+
+:root[data-theme="dark"] .notes-page-content {
+  --accent: #a79bff;
+  --accent-hover: #8b7cf6;
+  --accent-active: #8b7cf6;
+  --accent-2: #c4baff;
+  --accent-soft: rgba(167, 155, 255, 0.15);
+}
+
+.notes-page-content .semester-tabs button:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.notes-page-content .semester-tabs button.active,
+.notes-page-content .semester-tabs button[aria-selected="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.notes-page-content .subject-card:hover,
+.notes-page-content .subject-grid > *:hover {
+  border-color: var(--accent);
+}
