@@ -1,29 +1,14 @@
+
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
-    { "source": "/login", "destination": "https://students-notes-backend-yt9y.onrender.com/login" },
-    { "source": "/register", "destination": "https://students-notes-backend-yt9y.onrender.com/register" },
-    { "source": "/refresh", "destination": "https://students-notes-backend-yt9y.onrender.com/refresh" },
-    { "source": "/logout", "destination": "https://students-notes-backend-yt9y.onrender.com/logout" },
-    { "source": "/check-admin", "destination": "https://students-notes-backend-yt9y.onrender.com/check-admin" },
-    { "source": "/contact", "destination": "https://students-notes-backend-yt9y.onrender.com/contact" },
-    { "source": "/files", "destination": "https://students-notes-backend-yt9y.onrender.com/files" },
-    { "source": "/files/:path*", "destination": "https://students-notes-backend-yt9y.onrender.com/files/:path*" },
-    { "source": "/upload", "destination": "https://students-notes-backend-yt9y.onrender.com/upload" },
-    { "source": "/delete", "destination": "https://students-notes-backend-yt9y.onrender.com/delete" },
-    { "source": "/chat", "destination": "https://students-notes-backend-yt9y.onrender.com/chat" },
-    { "source": "/image", "destination": "https://students-notes-backend-yt9y.onrender.com/image" },
-    { "source": "/semesters", "destination": "https://students-notes-backend-yt9y.onrender.com/semesters" },
-    { "source": "/subjects", "destination": "https://students-notes-backend-yt9y.onrender.com/subjects" },
-    { "source": "/subjects/:path*", "destination": "https://students-notes-backend-yt9y.onrender.com/subjects/:path*" },
-    { "source": "/teachers", "destination": "https://students-notes-backend-yt9y.onrender.com/teachers" },
-    { "source": "/teachers/:path*", "destination": "https://students-notes-backend-yt9y.onrender.com/teachers/:path*" },
-    { "source": "/teacher", "destination": "https://students-notes-backend-yt9y.onrender.com/teacher" },
-    { "source": "/teacher/:path*", "destination": "https://students-notes-backend-yt9y.onrender.com/teacher/:path*" },
-    { "source": "/admin", "destination": "https://students-notes-backend-yt9y.onrender.com/admin" },
-    { "source": "/admin/:path*", "destination": "https://students-notes-backend-yt9y.onrender.com/admin/:path*" },
-    { "source": "/branches", "destination": "https://students-notes-backend-yt9y.onrender.com/branches" },
-    { "source": "/branches/:path*", "destination": "https://students-notes-backend-yt9y.onrender.com/branches/:path*" },
-    { "source": "/(.*)", "destination": "/index.html" }
+    {
+      "source": "/api/:path*",
+      "destination": "https://students-notes-backend-yt9y.onrender.com/:path*"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
   ]
 }

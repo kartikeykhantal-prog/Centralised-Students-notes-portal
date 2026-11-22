@@ -1,4 +1,6 @@
 
+const API_BASE = "/api";
+
 let accessToken = null;
 let refreshPromise = null;
 
@@ -6,9 +8,11 @@ const setAccessToken = (token) => {
   accessToken = token;
 };
 
+const apiUrl = (url) => `${API_BASE}${url}`;
+
 const refreshAccessToken = () => {
   if (!refreshPromise) {
-    refreshPromise = fetch("/refresh", {
+    refreshPromise = fetch(apiUrl("/refresh"), {
       method: "POST",
       credentials: "include"
     })
@@ -37,7 +41,7 @@ const request = async (url, options = {}, canRefresh = true) => {
     headers.set("Authorization", `Bearer ${accessToken}`);
   }
 
-  const response = await fetch(url, {
+  const response = await fetch(apiUrl(url), {
     credentials: "include",
     ...options,
     headers
@@ -157,8 +161,10 @@ export const api = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(data)
     }),
+
   getAuthorizedStudents: () =>
-  request("/admin/students"),
+    request("/admin/students"),
+
   uploadAuthorizedStudents: (formData) =>
     request("/admin/students/upload", {
       method: "POST",
