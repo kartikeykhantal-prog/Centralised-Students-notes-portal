@@ -13,6 +13,7 @@ import contactRoutes from "./routes/contact.js";
 import fileRoutes from "./routes/files.js";
 import chatRoutes from "./routes/chat.js";
 import studentRoutes from "./routes/students.js";
+import assignmentRoutes from "./routes/assignments.js";
 import branchRoutes from "./routes/branches.js";
 
 const app = express();
@@ -37,6 +38,7 @@ app.use(fileRoutes);
 app.use(contactRoutes);
 app.use(chatRoutes);
 app.use(studentRoutes);
+app.use(assignmentRoutes);
 
 // React client-side routes
 app.use((req, res, next) => {

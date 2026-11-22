@@ -3216,3 +3216,445 @@ input[type="checkbox"], input[type="radio"] {
 .notes-page-content .subject-grid > *:hover {
   border-color: var(--accent);
 }
+
+/* ==========================================================================
+   SUBJECT ASSIGNMENTS
+   ========================================================================== */
+
+.assignment-section {
+  margin: 34px 0;
+  padding-top: 28px;
+  border-top: 1px solid var(--border);
+}
+
+.assignment-section-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.assignment-section-heading h2 {
+  margin: 4px 0;
+  font-size: 22px;
+  color: var(--text);
+}
+
+.assignment-subtitle {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.assignment-count {
+  padding: 7px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-muted);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.assignment-create-card,
+.assignment-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 22px;
+  box-shadow: var(--shadow-sm);
+}
+
+.assignment-create-card {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  margin-bottom: 22px;
+}
+
+.assignment-create-card label,
+.assignment-submit-form label,
+.assignment-review-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.assignment-create-card input,
+.assignment-create-card textarea,
+.assignment-submit-form textarea,
+.assignment-submit-form input,
+.assignment-review-form input,
+.assignment-review-form textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 11px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-muted);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
+
+.assignment-create-card textarea,
+.assignment-submit-form textarea,
+.assignment-review-form textarea {
+  resize: vertical;
+  line-height: 1.6;
+}
+
+.assignment-create-card input:focus,
+.assignment-create-card textarea:focus,
+.assignment-submit-form textarea:focus,
+.assignment-submit-form input:focus,
+.assignment-review-form input:focus,
+.assignment-review-form textarea:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.assignment-card-heading h3 {
+  margin-top: 4px;
+  font-size: 17px;
+}
+
+.assignment-eyebrow {
+  color: var(--accent);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .09em;
+}
+
+.assignment-form-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.assignment-form-actions,
+.assignment-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+.assignment-secondary-button,
+.assignment-danger-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  padding: 8px 13px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-muted);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.assignment-secondary-button:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.assignment-danger-button {
+  color: #dc4444;
+}
+
+.assignment-danger-button:hover {
+  border-color: #dc4444;
+  background: rgba(220, 68, 68, .08);
+}
+
+.assignment-file-selected {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.assignment-alert {
+  margin: 14px 0;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  font-size: 13px;
+}
+
+.assignment-alert.is-error {
+  border-color: rgba(220, 68, 68, .35);
+  color: #dc4444;
+  background: rgba(220, 68, 68, .07);
+}
+
+.assignment-alert.is-success {
+  border-color: rgba(34, 160, 100, .3);
+  color: #219663;
+  background: rgba(34, 160, 100, .07);
+}
+
+.assignment-list {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+
+.assignment-card {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+
+.assignment-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.assignment-card-top h3 {
+  margin-top: 5px;
+  color: var(--text);
+  font-size: 17px;
+  line-height: 1.4;
+}
+
+.assignment-description {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.assignment-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  color: var(--faint);
+  font-size: 11.5px;
+}
+
+.assignment-meta strong {
+  color: var(--muted);
+}
+
+.assignment-attachment-link {
+  display: inline-flex;
+  width: fit-content;
+  max-width: 100%;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+
+.assignment-attachment-link:hover {
+  text-decoration: underline;
+}
+
+.assignment-status {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  padding: 5px 9px;
+  border-radius: 999px;
+  background: var(--surface-muted);
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 750;
+  text-transform: capitalize;
+}
+
+.assignment-status.pending {
+  color: #b7791f;
+  background: rgba(183, 121, 31, .1);
+}
+
+.assignment-status.submitted {
+  color: #2876c7;
+  background: rgba(40, 118, 199, .1);
+}
+
+.assignment-status.late,
+.assignment-status.overdue {
+  color: #d34c4c;
+  background: rgba(211, 76, 76, .1);
+}
+
+.assignment-status.reviewed {
+  color: #219663;
+  background: rgba(33, 150, 99, .1);
+}
+
+.assignment-student-work {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.assignment-existing-submission {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 13px;
+  border-radius: var(--radius-md);
+  background: var(--surface-muted);
+  color: var(--text);
+  font-size: 12px;
+}
+
+.assignment-existing-submission span {
+  color: var(--faint);
+}
+
+.assignment-existing-submission p,
+.assignment-answer p {
+  color: var(--muted);
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.assignment-submit-form,
+.assignment-review-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.assignment-submit-form small {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.assignment-reviewed-note {
+  color: #219663;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.assignment-submissions {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  margin-top: 6px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-muted);
+}
+
+.assignment-submissions h4 {
+  color: var(--text);
+  font-size: 14px;
+}
+
+.assignment-submission-card {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.assignment-submission-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--text);
+  font-size: 13px;
+}
+
+.assignment-submission-card > small {
+  color: var(--faint);
+  font-size: 11px;
+}
+
+.assignment-answer {
+  padding: 11px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-muted);
+  font-size: 12px;
+}
+
+.assignment-answer strong {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--text);
+}
+
+.assignment-review-form {
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.assignment-empty,
+.assignment-empty-inline {
+  padding: 28px 18px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-lg);
+  color: var(--muted);
+  text-align: center;
+  font-size: 13px;
+}
+
+.assignment-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.assignment-empty strong {
+  color: var(--text);
+  font-size: 14px;
+}
+
+.assignment-empty p {
+  color: var(--faint);
+  font-size: 12px;
+}
+
+.assignment-empty-icon {
+  font-size: 28px;
+}
+
+.assignment-empty-inline {
+  padding: 16px;
+}
+
+@media (max-width: 640px) {
+  .assignment-create-card,
+  .assignment-card {
+    padding: 16px;
+  }
+
+  .assignment-form-row {
+    grid-template-columns: 1fr;
+  }
+
+  .assignment-card-top {
+    flex-direction: column;
+  }
+
+  .assignment-section-heading {
+    align-items: flex-start;
+  }
+
+  .assignment-submissions {
+    padding: 10px;
+  }
+}

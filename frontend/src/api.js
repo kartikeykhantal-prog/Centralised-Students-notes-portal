@@ -71,7 +71,10 @@ const request = async (url, options = {}, canRefresh = true) => {
 };
 
 export const api = {
-  // Authentication
+  // --------------------------------------------------
+  // AUTHENTICATION
+  // --------------------------------------------------
+
   login: (credentials) =>
     request("/login", {
       method: "POST",
@@ -101,7 +104,10 @@ export const api = {
       accessToken = null;
     }),
 
-  // Contact
+  // --------------------------------------------------
+  // CONTACT
+  // --------------------------------------------------
+
   submitContact: (form) =>
     request("/contact", {
       method: "POST",
@@ -109,7 +115,10 @@ export const api = {
       body: JSON.stringify(form)
     }),
 
-  // Files
+  // --------------------------------------------------
+  // STUDY MATERIALS / NOTES
+  // --------------------------------------------------
+
   listFiles: (subject) =>
     request(`/files?subject=${encodeURIComponent(subject)}`),
 
@@ -125,12 +134,19 @@ export const api = {
       { method: "DELETE" }
     ),
 
-  // Chat
+  // --------------------------------------------------
+  // SUBJECT CHATBOT
+  // --------------------------------------------------
+
   chat: (subject, messages, memorySummary = "") =>
     request("/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ subject, messages, memorySummary })
+      body: JSON.stringify({
+        subject,
+        messages,
+        memorySummary
+      })
     }),
 
   generateImage: (subject, prompt) =>
@@ -140,6 +156,10 @@ export const api = {
       body: JSON.stringify({ subject, prompt })
     }),
 
+  // --------------------------------------------------
+  // GENERAL AI CHATBOT
+  // --------------------------------------------------
+
   generalChat: (messages) =>
     request("/general-chat", {
       method: "POST",
@@ -147,8 +167,10 @@ export const api = {
       body: JSON.stringify({ messages })
     }),
 
+  // --------------------------------------------------
+  // ACADEMIC MANAGEMENT
+  // --------------------------------------------------
 
-  // Academic management
   getSemesters: (branchCode) =>
     request(
       branchCode
@@ -170,6 +192,10 @@ export const api = {
       body: JSON.stringify(data)
     }),
 
+  // --------------------------------------------------
+  // STUDENT MANAGEMENT
+  // --------------------------------------------------
+
   getAuthorizedStudents: () =>
     request("/admin/students"),
 
@@ -179,7 +205,10 @@ export const api = {
       body: formData
     }),
 
-  // Branch management
+  // --------------------------------------------------
+  // BRANCH MANAGEMENT
+  // --------------------------------------------------
+
   getBranches: () => request("/branches"),
 
   createBranch: (data) =>
@@ -190,13 +219,16 @@ export const api = {
     }),
 
   updateBranch: (branchId, data) =>
-    request(`/branches/${branchId}`, {
+    request(`/branches/${encodeURIComponent(branchId)}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(data)
     }),
 
-  // Teacher management
+  // --------------------------------------------------
+  // TEACHER MANAGEMENT
+  // --------------------------------------------------
+
   getTeachers: () => request("/teachers"),
 
   createTeacher: (teacher) =>
@@ -213,5 +245,66 @@ export const api = {
       body: JSON.stringify(assignments)
     }),
 
-  getTeacherAssignments: () => request("/teacher/assignments")
-};
+  getTeacherAssignments: () =>
+    request("/teacher/assignments"),
+
+
+  // --------------------------------------------------
+  // SUBJECT ASSIGNMENTS
+  // --------------------------------------------------
+
+  getAssignments: (subjectId) =>
+    request(`/assignments?subject=${encodeURIComponent(subjectId)}`),
+
+  createAssignment: (subjectId, formData) =>
+    request(`/assignments?subject=${encodeURIComponent(subjectId)}`, {
+      method: "POST",
+      body: formData
+    }),
+
+  updateAssignment: (subjectId, assignmentId, formData) =>
+    request(
+      `/assignments/${encodeURIComponent(assignmentId)}?subject=${encodeURIComponent(subjectId)}`,
+      {
+        method: "PATCH",
+        body: formData
+      }
+    ),
+
+  deleteAssignment: (subjectId, assignmentId) =>
+    request(
+      `/assignments/${encodeURIComponent(assignmentId)}?subject=${encodeURIComponent(subjectId)}`,
+      { method: "DELETE" }
+    ),
+
+  // Student submission: backend resolves subject from assignment ID.
+  submitAssignment: (assignmentId, formData) =>
+    request(
+      `/assignments/${encodeURIComponent(assignmentId)}/submissions`,
+      {
+        method: "POST",
+        body: formData
+      }
+    ),
+
+  // Teacher submission review.
+  getAssignmentSubmissions: (subjectId, assignmentId) =>
+    request(
+      `/assignments/${encodeURIComponent(assignmentId)}/submissions?subject=${encodeURIComponent(subjectId)}`
+    ),
+
+  reviewAssignmentSubmission: (
+    subjectId,
+    assignmentId,
+    submissionId,
+    review
+  ) =>
+    request(
+      `/assignments/${encodeURIComponent(assignmentId)}/submissions/${encodeURIComponent(submissionId)}?subject=${encodeURIComponent(subjectId)}`,
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(review)
+      }
+    )
+}

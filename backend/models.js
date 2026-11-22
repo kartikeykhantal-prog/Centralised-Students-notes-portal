@@ -63,7 +63,7 @@ const userSchema = new mongoose.Schema({
   passwordHash: { type: String, required: true },
   role: {
     type: String,
-    enum: ["student", "teacher", "superadmin"],
+    enum: ["student", "teacher", "superadmin", "admin"],
     default: "student"
   },
   branch: {
@@ -88,7 +88,6 @@ const userSchema = new mongoose.Schema({
       return this.role === "student";
     }
   },
-  // Kept for compatibility with existing teacher records and frontend pages.
   assignedSemesters: [{ type: Number }],
   assignedSubjects: [{ type: String }],
   teachingAssignments: {
@@ -181,10 +180,155 @@ const subjectSchema = new mongoose.Schema({
   isActive: { type: Boolean, default: true }
 });
 
+// Assignments created by teachers for a particular subject.
+const assignmentSchema = new mongoose.Schema({
+  subjectId: {
+    type: String,
+    required: true,
+    index: true
+  },
+  subjectCode: {
+    type: String,
+    required: true,
+    uppercase: true,
+    trim: true
+  },
+  subjectTitle: {
+    type: String,
+    required: true,
+    trim: true
+  },
+  semester: {
+    type: Number,
+    required: true,
+    min: 1,
+    max: 8
+  },
+  branchCodes: [{
+    type: String,
+    uppercase: true,
+    trim: true
+  }],
+  title: {
+    type: String,
+    required: true,
+    trim: true,
+    maxlength: 160
+  },
+  description: {
+    type: String,
+    required: true,
+    trim: true,
+    maxlength: 10000
+  },
+  dueDate: {
+    type: Date,
+    required: true
+  },
+  attachment: {
+    fileName: String,
+    url: String,
+    publicId: String,
+    resourceType: String
+  },
+  createdBy: {
+    type: String,
+    required: true
+  },
+  createdByName: {
+    type: String,
+    trim: true
+  },
+  isPublished: {
+    type: Boolean,
+    default: true
+  }
+}, { timestamps: true });
+
+assignmentSchema.index({ subjectId: 1, createdAt: -1 });
+
+// One submission per student per assignment.
+// Students can update their submission before or after the deadline.
+const assignmentSubmissionSchema = new mongoose.Schema({
+  assignmentId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: "Assignment",
+    required: true
+  },
+  subjectId: {
+    type: String,
+    required: true,
+    index: true
+  },
+  studentId: {
+    type: String,
+    required: true
+  },
+  studentName: {
+    type: String,
+    trim: true
+  },
+  studentUsername: {
+    type: String,
+    trim: true,
+    lowercase: true
+  },
+  answerText: {
+    type: String,
+    trim: true,
+    maxlength: 20000,
+    default: ""
+  },
+  attachment: {
+    fileName: String,
+    url: String,
+    publicId: String,
+    resourceType: String
+  },
+  submittedAt: {
+    type: Date,
+    default: Date.now
+  },
+  status: {
+    type: String,
+    enum: ["submitted", "late", "reviewed"],
+    default: "submitted"
+  },
+  feedback: {
+    type: String,
+    trim: true,
+    maxlength: 5000,
+    default: ""
+  },
+  grade: {
+    type: String,
+    trim: true,
+    maxlength: 50,
+    default: ""
+  },
+  reviewedAt: Date,
+  reviewedBy: String
+}, { timestamps: true });
+
+assignmentSubmissionSchema.index(
+  { assignmentId: 1, studentId: 1 },
+  { unique: true }
+);
+
 const refreshTokenSchema = new mongoose.Schema({
-  tokenHash: { type: String, required: true, unique: true },
-  userId: { type: String, required: true },
-  username: { type: String, required: true },
+  tokenHash: {
+    type: String,
+    required: true,
+    unique: true
+  },
+  userId: {
+    type: String,
+    required: true
+  },
+  username: {
+    type: String,
+    required: true
+  },
   role: {
     type: String,
     enum: ["student", "teacher", "superadmin", "admin"],
@@ -195,17 +339,28 @@ const refreshTokenSchema = new mongoose.Schema({
     required: true,
     index: { expires: 0 }
   },
-  revokedAt: { type: Date, default: null }
+  revokedAt: {
+    type: Date,
+    default: null
+  }
 });
 
 const Contact = mongoose.model("Contact", contactSchema);
 const Note = mongoose.model("Note", notesSchema);
 const User = mongoose.model("User", userSchema);
-const AuthorizedStudent = mongoose.model("AuthorizedStudent", authorizedStudentSchema);
+const AuthorizedStudent = mongoose.model(
+  "AuthorizedStudent",
+  authorizedStudentSchema
+);
 const RefreshToken = mongoose.model("RefreshToken", refreshTokenSchema);
 const Semester = mongoose.model("Semester", semesterSchema);
 const Subject = mongoose.model("Subject", subjectSchema);
 const Branch = mongoose.model("Branch", branchSchema);
+const Assignment = mongoose.model("Assignment", assignmentSchema);
+const AssignmentSubmission = mongoose.model(
+  "AssignmentSubmission",
+  assignmentSubmissionSchema
+);
 
 export {
   Contact,
@@ -215,5 +370,7 @@ export {
   AuthorizedStudent,
   Semester,
   Subject,
-  Branch
+  Branch,
+  Assignment,
+  AssignmentSubmission
 };

@@ -4,6 +4,7 @@ import { useParams } from "react-router-dom";
 import { api } from "../api";
 import { StatusMessage } from "../components/StatusMessage";
 import { SubjectChat } from "../components/SubjectChat";
+import AssignmentSection from "../components/AssignmentSection";
 
 export const SubjectPage = ({ isAdmin, user }) => {
   const { subjectId } = useParams();
@@ -455,6 +456,7 @@ export const SubjectPage = ({ isAdmin, user }) => {
         </div>
       </div>
 
+      <AssignmentSection subjectId={subjectId} user={user} isAdmin={isAdmin} />
       <SubjectChat subject={subject} />
     </section>
   );
