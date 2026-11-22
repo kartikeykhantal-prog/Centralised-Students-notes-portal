@@ -322,3 +322,110 @@ Remember: Faculty notes are your primary reference, NOT your only source of know
         "pyqInsights": pyq_topics,
         "cached": False
     }
+
+def answer_general_question(messages: list[dict]) -> dict:
+    """Answer general questions without requiring a subject or faculty notes."""
+
+    safe_messages = [
+        {
+            "role": message["role"],
+            "content": message["content"].strip()[:2000]
+        }
+        for message in messages
+        if message.get("role") in ("user", "assistant")
+        and isinstance(message.get("content"), str)
+        and message["content"].strip()
+    ][-12:]
+
+    if not safe_messages or safe_messages[-1]["role"] != "user":
+        raise ValueError("A user question is required")
+
+    system_prompt = """You are Campus Notes AI, a friendly and knowledgeable
+academic and general-purpose assistant for college students, teachers and
+administrators.
+
+You can answer questions about:
+- Programming, engineering, mathematics and science
+- College subjects, assignments and examination preparation
+- Teaching, academic planning and administration
+- Technology, careers, communication and general knowledge
+- Everyday questions and practical explanations
+
+Instructions:
+- Answer the user's actual question directly.
+- Explain difficult topics in clear, simple language.
+- Use Markdown formatting, headings, lists and code examples when useful.
+- For programming questions, provide correct code and explain it.
+- For academic questions, provide structured, exam-friendly explanations.
+- Do not claim that an answer came from faculty notes when no notes were retrieved.
+- Do not invent facts. Clearly mention uncertainty when necessary.
+- Maintain the context of the conversation and answer follow-up questions.
+- Keep answers useful and appropriately detailed."""
+
+    answer_text = None
+
+    try:
+        completion = groq_client.chat.completions.create(
+            model="openai/gpt-oss-20b",
+            messages=[
+                {"role": "system", "content": system_prompt},
+                *safe_messages
+            ],
+            temperature=0.4,
+            max_tokens=1800
+        )
+
+        answer_text = completion.choices[0].message.content
+
+        if not answer_text:
+            raise ValueError("Groq returned an empty response")
+
+        answer_text = clean_markdown_response(answer_text)
+
+    except Exception as groq_error:
+        print("GENERAL CHAT GROQ ERROR:", repr(groq_error), flush=True)
+
+        transcript = "\n\n".join(
+            f"{message['role'].upper()}: {message['content']}"
+            for message in safe_messages
+        )
+
+        for attempt in range(1, 4):
+            try:
+                response = client.models.generate_content(
+                    model="gemini-3.5-flash-lite",
+                    contents=(
+                        f"{system_prompt}\n\n"
+                        f"Conversation:\n{transcript}"
+                    )
+                )
+
+                answer_text = response.text
+
+                if not answer_text:
+                    raise ValueError("Gemini returned an empty response")
+
+                answer_text = clean_markdown_response(answer_text)
+
+                print(
+                    f"General chat Gemini fallback succeeded on attempt {attempt}",
+                    flush=True
+                )
+                break
+
+            except Exception as gemini_error:
+                print(
+                    f"GENERAL CHAT GEMINI ATTEMPT {attempt} FAILED:",
+                    repr(gemini_error),
+                    flush=True
+                )
+
+                if attempt < 3:
+                    time.sleep(2 * attempt)
+
+    if not answer_text:
+        raise RuntimeError(
+            "Both Groq and Gemini AI providers failed. Please try again later."
+        )
+
+    return {"answer": answer_text}

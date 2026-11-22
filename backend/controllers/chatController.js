@@ -7,7 +7,10 @@ import {
   AIServiceError,
   generateImage
 } from "../utils/aiService.js";
-import { getAIChatAnswer } from "../services/aiService.js";
+import {
+  getAIChatAnswer,
+  getAIGeneralChatAnswer
+} from "../services/aiService.js";
 
 const getSubjectBranches = (subject) =>
   subject.branchCodes?.length
@@ -191,6 +194,70 @@ const chat = asyncHandler(async (req, res) => {
   }
 });
 
+const generalChat = asyncHandler(async (req, res) => {
+  const allowedRoles = [
+    "student",
+    "teacher",
+    "admin",
+    "superadmin"
+  ];
+
+  if (!allowedRoles.includes(req.auth.role)) {
+    throw new ApiError(403, "AI assistant access is not permitted");
+  }
+
+  const { messages } = req.body || {};
+
+  if (
+    !Array.isArray(messages) ||
+    messages.length === 0 ||
+    messages.length > 12
+  ) {
+    throw new ApiError(
+      400,
+      "Please provide between 1 and 12 chat messages"
+    );
+  }
+
+  const safeMessages = messages
+    .filter(
+      (message) =>
+        ["user", "assistant"].includes(message?.role) &&
+        typeof message?.content === "string"
+    )
+    .map((message) => ({
+      role: message.role,
+      content: message.content.trim().slice(0, 2000)
+    }))
+    .filter((message) => message.content);
+
+  if (
+    !safeMessages.length ||
+    safeMessages[safeMessages.length - 1].role !== "user"
+  ) {
+    throw new ApiError(400, "A user question is required");
+  }
+
+  try {
+    const result = await getAIGeneralChatAnswer(safeMessages);
+
+    res.json({
+      reply: result.answer
+    });
+  } catch (error) {
+    console.error(
+      "General AI chat request failed:",
+      error?.stack || error?.message || error
+    );
+
+    throw new ApiError(
+      502,
+      "Unable to get an AI response. Please try again."
+    );
+  }
+});
+
+
 const image = asyncHandler(async (req, res) => {
   const { subject: subjectId, prompt } = req.body || {};
 
@@ -220,4 +287,4 @@ const image = asyncHandler(async (req, res) => {
   res.json({ image: imageResult });
 });
 
-export { chat, image };
+export { chat, generalChat, image };

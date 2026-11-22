@@ -140,6 +140,14 @@ export const api = {
       body: JSON.stringify({ subject, prompt })
     }),
 
+  generalChat: (messages) =>
+    request("/general-chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ messages })
+    }),
+
+
   // Academic management
   getSemesters: (branchCode) =>
     request(

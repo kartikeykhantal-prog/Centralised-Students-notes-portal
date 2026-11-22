@@ -1,4 +1,3 @@
-
 /* ==========================================
    CAMPUSNOTES - LOGIN PAGE
    Scoped styles: no global theme interference
@@ -948,4 +947,18 @@
     transition-duration: .01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* ==========================================
+   ADDITION (not in the original file): a spinner
+   for the Loader2 icon shown on the submit button
+   while signing in.
+========================================== */
+
+.cn-spinner {
+  animation: cn-spin .8s linear infinite;
+}
+
+@keyframes cn-spin {
+  to { transform: rotate(360deg); }
 }

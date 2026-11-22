@@ -17,7 +17,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from ingest_service import process_note_pdf, process_pyq_pdf
-from chat_service import answer_student_doubt
+from chat_service import answer_student_doubt, answer_general_question
 from database import pyq_analytics_col
 
 
@@ -73,6 +73,15 @@ class ChatPayload(BaseModel):
     subjectName: Optional[str] = None
     moduleNumber: Optional[int] = None
     question: str
+
+class GeneralChatMessage(BaseModel):
+    role: str
+    content: str
+
+
+class GeneralChatPayload(BaseModel):
+    messages: list[GeneralChatMessage]
+
 
 
 def run_ingestion_task(payload_dict: dict):
@@ -132,6 +141,51 @@ async def chat_with_notes(payload: ChatPayload):
             status_code=500,
             detail=str(e)
         )
+
+@app.post(
+    "/ai/general-chat",
+    dependencies=[Depends(verify_internal_key)]
+)
+async def general_chat(payload: GeneralChatPayload):
+    try:
+        if not payload.messages or len(payload.messages) > 12:
+            raise HTTPException(
+                status_code=400,
+                detail="Please provide between 1 and 12 messages"
+            )
+
+        messages = [
+            message.model_dump()
+            for message in payload.messages
+            if message.role in ("user", "assistant")
+            and message.content.strip()
+        ]
+
+        if not messages:
+            raise HTTPException(
+                status_code=400,
+                detail="A question is required"
+            )
+
+        if messages[-1]["role"] != "user":
+            raise HTTPException(
+                status_code=400,
+                detail="The latest message must be a user question"
+            )
+
+        return answer_general_question(messages)
+
+    except HTTPException:
+        raise
+    except Exception as error:
+        print("GENERAL AI CHAT ERROR:", repr(error), flush=True)
+        traceback.print_exc()
+
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to generate an AI response"
+        )
+    
 
 
 @app.get(

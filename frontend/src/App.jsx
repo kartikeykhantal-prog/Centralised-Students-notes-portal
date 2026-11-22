@@ -1,8 +1,11 @@
 
 import { useEffect, useState } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
+
 import { api } from "./api";
 import { Layout } from "./components/Layout";
+import { FloatingAIChat } from "./components/FloatingAIChat";
+
 import { AboutPage } from "./pages/AboutPage";
 import { ContactPage } from "./pages/ContactPage";
 import { HomePage } from "./pages/HomePage";
@@ -29,114 +32,138 @@ const App = () => {
   }, []);
 
   if (sessionLoading) {
-    return <div className="app-loading">Loading Campus Notes...</div>;
+    return (
+      <div className="app-loading">
+        Loading Campus Notes...
+      </div>
+    );
   }
 
   return (
     <Layout user={user} setUser={setUser}>
-      <Routes>
-        <Route path="/" element={<HomePage />} />
+      <>
+        <Routes>
+          <Route path="/" element={<HomePage />} />
 
-        <Route
-          path="/student-dashboard"
-          element={
-            user?.role === "student"
-              ? <StudentDashboard user={user} />
-              : <Navigate to="/login" replace />
-          }
-        />
+          <Route
+            path="/student-dashboard"
+            element={
+              user?.role === "student"
+                ? <StudentDashboard user={user} />
+                : <Navigate to="/login" replace />
+            }
+          />
 
-        <Route
-          path="/teacher-dashboard"
-          element={
-            user?.role === "teacher"
-              ? <TeacherDashboard user={user} />
-              : <Navigate to="/login" replace />
-          }
-        />
+          <Route
+            path="/teacher-dashboard"
+            element={
+              user?.role === "teacher"
+                ? <TeacherDashboard user={user} />
+                : <Navigate to="/login" replace />
+            }
+          />
 
-        <Route
-          path="/admin-dashboard"
-          element={
-            ["admin", "superadmin"].includes(user?.role)
-              ? <AdminDashboard user={user} />
-              : <Navigate to="/login" replace />
-          }
-        />
+          <Route
+            path="/admin-dashboard"
+            element={
+              ["admin", "superadmin"].includes(user?.role)
+                ? <AdminDashboard user={user} />
+                : <Navigate to="/login" replace />
+            }
+          />
 
-        <Route
-          path="/teacher-management"
-          element={
-            ["admin", "superadmin"].includes(user?.role)
-              ? <TeachersPage />
-              : <Navigate to="/login" replace />
-          }
-        />
+          <Route
+            path="/teacher-management"
+            element={
+              ["admin", "superadmin"].includes(user?.role)
+                ? <TeachersPage />
+                : <Navigate to="/login" replace />
+            }
+          />
 
-        <Route
-          path="/branch-management"
-          element={
-            ["admin", "superadmin"].includes(user?.role)
-              ? <BranchManagementPage />
-              : <Navigate to="/login" replace />
-          }
-        />
-        <Route
-          path="/student-management"
-          element={
-            ["admin", "superadmin"].includes(user?.role)
-              ? <StudentManagementPage />
-              : <Navigate to="/login" replace />
-          }
-        />
+          <Route
+            path="/branch-management"
+            element={
+              ["admin", "superadmin"].includes(user?.role)
+                ? <BranchManagementPage />
+                : <Navigate to="/login" replace />
+            }
+          />
 
-        <Route
-          path="/subject-management"
-          element={
-            ["admin", "superadmin"].includes(user?.role)
-              ? <SubjectManagementPage />
-              : <Navigate to="/login" replace />
-          }
-        />
+          <Route
+            path="/student-management"
+            element={
+              ["admin", "superadmin"].includes(user?.role)
+                ? <StudentManagementPage />
+                : <Navigate to="/login" replace />
+            }
+          />
 
-        <Route
-          path="/notes"
-          element={
-            user
-              ? <NotesPage user={user} />
-              : <Navigate to="/login" replace />
-          }
-        />
+          <Route
+            path="/subject-management"
+            element={
+              ["admin", "superadmin"].includes(user?.role)
+                ? <SubjectManagementPage />
+                : <Navigate to="/login" replace />
+            }
+          />
 
-        <Route path="/about" element={<AboutPage />} />
-        <Route path="/contact" element={<ContactPage />} />
+          <Route
+            path="/notes"
+            element={
+              user
+                ? <NotesPage user={user} />
+                : <Navigate to="/login" replace />
+            }
+          />
 
-        <Route
-          path="/login"
-          element={<LoginPage onLogin={setUser} initialMode="student" />}
-        />
+          <Route path="/about" element={<AboutPage />} />
 
-        <Route
-          path="/admin"
-          element={<LoginPage onLogin={setUser} initialMode="admin" />}
-        />
+          <Route path="/contact" element={<ContactPage />} />
 
-        <Route
-          path="/subjects/:subjectId"
-          element={
-            user ? (
-              <SubjectPage
-                user={user}
-                isAdmin={["admin", "superadmin"].includes(user.role)}
+          <Route
+            path="/login"
+            element={
+              <LoginPage
+                onLogin={setUser}
+                initialMode="student"
               />
-            ) : (
-              <Navigate to="/login" replace />
-            )
-          }
-        />
+            }
+          />
 
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
+          <Route
+            path="/admin"
+            element={
+              <LoginPage
+                onLogin={setUser}
+                initialMode="admin"
+              />
+            }
+          />
+
+          <Route
+            path="/subjects/:subjectId"
+            element={
+              user ? (
+                <SubjectPage
+                  user={user}
+                  isAdmin={["admin", "superadmin"].includes(user.role)}
+                />
+              ) : (
+                <Navigate to="/login" replace />
+              )
+            }
+          />
+
+          <Route
+            path="*"
+            element={<Navigate to="/" replace />}
+          />
+        </Routes>
+
+        {/* Shared AI assistant for student, teacher and admin dashboards */}
+        {user && <FloatingAIChat user={user} />}
+      </>
     </Layout>
   );
 };
