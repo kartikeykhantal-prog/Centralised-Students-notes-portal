@@ -1,3 +1,4 @@
+
 import mammoth from "mammoth";
 import { PDFParse } from "pdf-parse";
 
@@ -106,7 +107,6 @@ const uploadNotes = asyncHandler(async (req, res) => {
   // Stage 1: Check received files.
   if (!req.files || req.files.length === 0) {
     logUpload("FAILED: No files received");
-
     throw new ApiError(400, "No file selected");
   }
 
@@ -154,14 +154,28 @@ const uploadNotes = asyncHandler(async (req, res) => {
     throw new ApiError(400, "Invalid material type");
   }
 
-  // Stage 4: Find uploader.
+  // Stage 4: Find and verify uploader.
   logUpload("Looking up uploader", {
-    userId: req.auth?.sub
+    userId: req.auth?.sub,
+    role: req.auth?.role
   });
 
-  const uploader = await User.findById(req.auth.sub)
-    .select("name username role")
-    .lean();
+  // The environment-based admin is not stored in MongoDB.
+  // Other users, including database-backed superadmins,
+  // are verified normally.
+  const isEnvironmentAdmin =
+    req.auth?.role === "admin" &&
+    req.auth?.sub === "admin";
+
+  const uploader = isEnvironmentAdmin
+    ? {
+        name: req.auth.username || "Admin",
+        username: req.auth.username || "admin",
+        role: "admin"
+      }
+    : await User.findById(req.auth.sub)
+        .select("name username role")
+        .lean();
 
   if (!uploader) {
     throw new ApiError(
