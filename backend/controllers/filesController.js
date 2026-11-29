@@ -1,4 +1,3 @@
-
 import mammoth from "mammoth";
 import { PDFParse } from "pdf-parse";
 
@@ -12,6 +11,10 @@ import { ApiError } from "../utils/apiError.js";
 import { ApiResponse } from "../utils/apiResponse.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { queueMaterialForAI } from "../services/aiService.js";
+
+const logUpload = (message, details = {}) => {
+  console.log(`[UPLOAD-DIAG] ${message}`, details);
+};
 
 const resolveSubject = async (subjectId) => {
   if (
@@ -38,16 +41,21 @@ const resolveSubject = async (subjectId) => {
 
 const extractNoteText = async (file) => {
   const fileName = (file.originalname || "").toLowerCase();
+
   const fileContents = Buffer.isBuffer(file.buffer)
     ? file.buffer
     : Buffer.from("");
+
   let text = "";
 
   if (!fileContents.length) return "";
 
   try {
     if (fileName.endsWith(".pdf")) {
-      const parser = new PDFParse({ data: fileContents });
+      const parser = new PDFParse({
+        data: fileContents
+      });
+
       try {
         const result = await parser.getText();
         text = result.text || "";
@@ -55,7 +63,10 @@ const extractNoteText = async (file) => {
         await parser.destroy();
       }
     } else if (fileName.endsWith(".docx")) {
-      const result = await mammoth.extractRawText({ buffer: fileContents });
+      const result = await mammoth.extractRawText({
+        buffer: fileContents
+      });
+
       text = result.value || "";
     } else if (
       [".txt", ".md", ".csv", ".json"].some((ext) =>
@@ -66,9 +77,12 @@ const extractNoteText = async (file) => {
     }
   } catch (error) {
     console.warn(
-      "Note text extraction failed for",
-      file.originalname,
-      error.message
+      "[UPLOAD-DIAG] Text extraction failed",
+      {
+        fileName: file.originalname,
+        error: error.message,
+        stack: error.stack
+      }
     );
   }
 
@@ -76,35 +90,89 @@ const extractNoteText = async (file) => {
 };
 
 const uploadNotes = asyncHandler(async (req, res) => {
+  const subjectId = req.query.subject;
+
+  logUpload("Upload controller entered", {
+    subject: subjectId,
+    userId: req.auth?.sub,
+    fileCount: req.files?.length || 0,
+    files: (req.files || []).map((file) => ({
+      name: file.originalname,
+      size: file.size,
+      mimeType: file.mimetype
+    }))
+  });
+
+  // Stage 1: Check received files.
   if (!req.files || req.files.length === 0) {
+    logUpload("FAILED: No files received");
+
     throw new ApiError(400, "No file selected");
   }
 
-  const subjectId = req.query.subject;
-  const subjectDetails = req.subject || await resolveSubject(subjectId);
+  // Stage 2: Resolve subject.
+  logUpload("Resolving subject", {
+    subject: subjectId
+  });
 
-  const moduleNumber = Number(req.body?.moduleNumber ?? 1);
-  const materialType = req.body?.materialType ?? "note";
+  const subjectDetails =
+    req.subject || await resolveSubject(subjectId);
+
+  logUpload("Subject resolved", {
+    found: Boolean(subjectDetails),
+    subjectCode: subjectDetails?.subjectCode,
+    semester: subjectDetails?.semester
+  });
+
+  // Stage 3: Validate upload fields.
+  const moduleNumber = Number(
+    req.body?.moduleNumber ?? 1
+  );
+
+  const materialType =
+    req.body?.materialType ?? "note";
+
+  logUpload("Validating upload fields", {
+    moduleNumber,
+    materialType
+  });
 
   if (
     !Number.isInteger(moduleNumber) ||
     moduleNumber < 1 ||
     moduleNumber > 5
   ) {
-    throw new ApiError(400, "Module number must be between 1 and 5");
+    throw new ApiError(
+      400,
+      "Module number must be between 1 and 5"
+    );
   }
 
-  if (!["note", "question_bank", "pyq"].includes(materialType)) {
+  if (
+    !["note", "question_bank", "pyq"].includes(materialType)
+  ) {
     throw new ApiError(400, "Invalid material type");
   }
+
+  // Stage 4: Find uploader.
+  logUpload("Looking up uploader", {
+    userId: req.auth?.sub
+  });
 
   const uploader = await User.findById(req.auth.sub)
     .select("name username role")
     .lean();
 
   if (!uploader) {
-    throw new ApiError(403, "Uploader account could not be verified");
+    throw new ApiError(
+      403,
+      "Uploader account could not be verified"
+    );
   }
+
+  logUpload("Uploader found", {
+    role: uploader.role
+  });
 
   const branchCode =
     subjectDetails?.branchCodes?.[0] ||
@@ -115,12 +183,45 @@ const uploadNotes = asyncHandler(async (req, res) => {
   const savedFileIds = [];
   const savedNotes = [];
 
+  // Stage 5: Upload to Cloudinary, extract text and save notes.
   try {
     for (const file of req.files) {
-      const cloudFile = await uploadToCloudinary(file, subjectId);
+      logUpload("Starting Cloudinary upload", {
+        fileName: file.originalname,
+        fileSize: file.size,
+        subject: subjectId
+      });
+
+      const cloudFile = await uploadToCloudinary(
+        file,
+        subjectId
+      );
+
       uploadedFiles.push(cloudFile);
 
+      logUpload("Cloudinary upload successful", {
+        publicId: cloudFile.public_id,
+        resourceType: cloudFile.resource_type,
+        hasSecureUrl: Boolean(cloudFile.secure_url)
+      });
+
+      // Stage 6: Extract text.
+      logUpload("Starting text extraction", {
+        fileName: file.originalname
+      });
+
       const noteText = await extractNoteText(file);
+
+      logUpload("Text extraction completed", {
+        fileName: file.originalname,
+        extractedCharacters: noteText.length
+      });
+
+      // Stage 7: Save note in MongoDB.
+      logUpload("Starting MongoDB note creation", {
+        fileName: file.originalname,
+        subject: subjectId
+      });
 
       const savedNote = await Note.create({
         fileName: cloudFile.public_id,
@@ -136,26 +237,61 @@ const uploadNotes = asyncHandler(async (req, res) => {
         moduleNumber,
         materialType,
         uploadedBy: String(req.auth.sub),
-        uploadedByName: uploader.name || uploader.username,
+        uploadedByName:
+          uploader.name || uploader.username,
         uploadedByRole: uploader.role
       });
 
       savedNotes.push(savedNote);
       savedFileIds.push(cloudFile.public_id);
+
+      logUpload("MongoDB note creation successful", {
+        noteId: String(savedNote._id),
+        publicId: cloudFile.public_id
+      });
     }
   } catch (error) {
-    await Note.deleteMany({ publicId: { $in: savedFileIds } });
+    logUpload("UPLOAD PROCESS FAILED - starting rollback", {
+      errorName: error.name,
+      errorMessage: error.message,
+      errorCode: error.code,
+      stack: error.stack
+    });
 
+    // Roll back saved MongoDB records.
+    if (savedFileIds.length > 0) {
+      try {
+        await Note.deleteMany({
+          publicId: { $in: savedFileIds }
+        });
+
+        logUpload("MongoDB rollback completed");
+      } catch (cleanupError) {
+        console.error(
+          "[UPLOAD-DIAG] MongoDB rollback failed",
+          cleanupError
+        );
+      }
+    }
+
+    // Roll back Cloudinary uploads.
     for (const cloudFile of uploadedFiles) {
       try {
         await deleteFromCloudinary(
           cloudFile.public_id,
           cloudFile.resource_type
         );
+
+        logUpload("Cloudinary rollback completed", {
+          publicId: cloudFile.public_id
+        });
       } catch (cleanupError) {
-        console.warn(
-          "Could not remove uploaded file during rollback:",
-          cleanupError.message
+        console.error(
+          "[UPLOAD-DIAG] Cloudinary rollback failed",
+          {
+            publicId: cloudFile.public_id,
+            error: cleanupError.message
+          }
         );
       }
     }
@@ -163,6 +299,7 @@ const uploadNotes = asyncHandler(async (req, res) => {
     throw error;
   }
 
+  // Stage 8: Queue AI indexing.
   let aiQueued = 0;
 
   for (const note of savedNotes) {
@@ -175,6 +312,11 @@ const uploadNotes = asyncHandler(async (req, res) => {
     }
 
     try {
+      logUpload("Starting AI indexing queue", {
+        noteId: String(note._id),
+        subjectCode: note.subjectCode
+      });
+
       await queueMaterialForAI({
         materialId: note._id.toString(),
         cloudinaryUrl: note.url,
@@ -183,12 +325,20 @@ const uploadNotes = asyncHandler(async (req, res) => {
         moduleNumber: note.moduleNumber,
         type: note.materialType
       });
+
       aiQueued += 1;
+
+      logUpload("AI indexing queued", {
+        noteId: String(note._id)
+      });
     } catch (error) {
       console.warn(
-        "AI indexing could not be queued for",
-        note.originalName,
-        error.message
+        "[UPLOAD-DIAG] AI indexing could not be queued",
+        {
+          fileName: note.originalName,
+          error: error.message,
+          stack: error.stack
+        }
       );
     }
   }
@@ -197,7 +347,14 @@ const uploadNotes = asyncHandler(async (req, res) => {
     ? `Files uploaded successfully. AI indexing queued for ${aiQueued} PDF(s).`
     : "Files uploaded successfully.";
 
-  res.status(201).json(new ApiResponse(201, null, message));
+  logUpload("UPLOAD COMPLETED SUCCESSFULLY", {
+    uploadedCount: savedNotes.length,
+    aiQueued
+  });
+
+  res.status(201).json(
+    new ApiResponse(201, null, message)
+  );
 });
 
 const listNotes = asyncHandler(async (req, res) => {
@@ -217,43 +374,57 @@ const listNotes = asyncHandler(async (req, res) => {
     )
     .lean();
 
-  const uploaderIds = [...new Set(
-    notes
+  const uploaderIds = [
+    ...new Set(
+      notes
         .map((note) => String(note.uploadedBy || ""))
         .filter((id) => /^[a-fA-F0-9]{24}$/.test(id))
-    )];
+    )
+  ];
 
-    const users = uploaderIds.length
-      ? await User.find({ _id: { $in: uploaderIds } })
-          .select("name username role")
-          .lean()
-      : [];
+  const users = uploaderIds.length
+    ? await User.find({
+        _id: { $in: uploaderIds }
+      })
+        .select("name username role")
+        .lean()
+    : [];
 
   const userMap = new Map(
-    users.map((user) => [String(user._id), user])
+    users.map((user) => [
+      String(user._id),
+      user
+    ])
   );
 
-  res.json(notes.map((note) => {
-    const uploader = userMap.get(String(note.uploadedBy));
+  res.json(
+    notes.map((note) => {
+      const uploader = userMap.get(
+        String(note.uploadedBy)
+      );
 
-    return {
-      id: note.publicId,
-      fileName: note.originalName,
-      url: note.url,
-      resourceType: note.resourceType,
-      uploadedBy: note.uploadedBy,
-      uploadedByName:
-        note.uploadedByName ||
-        uploader?.name ||
-        uploader?.username ||
-        "",
-      uploadedByRole: note.uploadedByRole || uploader?.role || "",
-      uploadDate: note.uploadDate,
-      isOwner:
-        req.auth?.role === "teacher" &&
-        String(note.uploadedBy) === String(req.auth.sub)
-    };
-  }));
+      return {
+        id: note.publicId,
+        fileName: note.originalName,
+        url: note.url,
+        resourceType: note.resourceType,
+        uploadedBy: note.uploadedBy,
+        uploadedByName:
+          note.uploadedByName ||
+          uploader?.name ||
+          uploader?.username ||
+          "",
+        uploadedByRole:
+          note.uploadedByRole ||
+          uploader?.role ||
+          "",
+        uploadDate: note.uploadDate,
+        isOwner:
+          req.auth?.role === "teacher" &&
+          String(note.uploadedBy) === String(req.auth.sub)
+      };
+    })
+  );
 });
 
 const deleteNote = asyncHandler(async (req, res) => {
@@ -271,9 +442,15 @@ const deleteNote = asyncHandler(async (req, res) => {
     subject: subjectId
   });
 
-  if (!note) throw new ApiError(404, "File not found");
+  if (!note) {
+    throw new ApiError(404, "File not found");
+  }
 
-  const isAdmin = ["admin", "superadmin"].includes(req.auth.role);
+  const isAdmin = [
+    "admin",
+    "superadmin"
+  ].includes(req.auth.role);
+
   const isOwner =
     req.auth.role === "teacher" &&
     String(note.uploadedBy) === String(req.auth.sub);
@@ -285,8 +462,14 @@ const deleteNote = asyncHandler(async (req, res) => {
     );
   }
 
-  await deleteFromCloudinary(note.publicId, note.resourceType);
-  await Note.deleteOne({ _id: note._id });
+  await deleteFromCloudinary(
+    note.publicId,
+    note.resourceType
+  );
+
+  await Note.deleteOne({
+    _id: note._id
+  });
 
   res.status(200).json(
     new ApiResponse(
