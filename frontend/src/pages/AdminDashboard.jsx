@@ -54,7 +54,7 @@ export const AdminDashboard = ({ user }) => {
       <div className="dashboard-welcome">
         <div>
           <span className="dashboard-eyebrow">SUPER ADMIN WORKSPACE</span>
-          <h1>Welcome back, {user?.username || "Admin"}! 👋</h1>
+          <h1>Welcome back, {user?.name || user?.username || "Admin"}! 👋</h1>
           <p>Manage your academic platform, teachers and learning resources.</p>
         </div>
 
