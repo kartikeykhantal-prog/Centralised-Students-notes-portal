@@ -245,6 +245,11 @@ export const api = {
       body: JSON.stringify(assignments)
     }),
 
+  deleteTeacher: (teacherId) =>
+    request(`/teachers/${encodeURIComponent(teacherId)}`, {
+      method: "DELETE"
+    }),
+
   getTeacherAssignments: () =>
     request("/teacher/assignments"),
 
