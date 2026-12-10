@@ -6,8 +6,14 @@ const asyncHandler = (handler) => (req, res, next) =>
   Promise.resolve(handler(req, res, next)).catch(next);
 
 export const listNotifications = asyncHandler(async (req, res) => {
+  // Notifications are a student-facing feature. Never expose teacher/admin
+  // notifications through this endpoint.
+  if (req.auth.role !== "student") {
+    return res.json({ success: true, data: [], unreadCount: 0 });
+  }
+
   const recipientId = String(req.auth.sub);
-  const filter = { recipientId };
+  const filter = { recipientId, recipientRole: "student" };
   const [notifications, unreadCount] = await Promise.all([
     Notification.find(filter).sort({ createdAt: -1 }).limit(30).lean(),
     Notification.countDocuments({ ...filter, isRead: false })
@@ -34,7 +40,7 @@ export const markNotificationRead = asyncHandler(async (req, res) => {
   }
 
   const notification = await Notification.findOneAndUpdate(
-    { _id: req.params.notificationId, recipientId: String(req.auth.sub) },
+    { _id: req.params.notificationId, recipientId: String(req.auth.sub), recipientRole: "student" },
     { $set: { isRead: true } },
     { new: true }
   ).lean();
@@ -46,7 +52,7 @@ export const markNotificationRead = asyncHandler(async (req, res) => {
 
 export const markAllNotificationsRead = asyncHandler(async (req, res) => {
   await Notification.updateMany(
-    { recipientId: String(req.auth.sub), isRead: false },
+    { recipientId: String(req.auth.sub), recipientRole: "student", isRead: false },
     { $set: { isRead: true } }
   );
 
