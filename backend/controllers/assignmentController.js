@@ -463,7 +463,7 @@ export const submitAssignment = asyncHandler(async (req, res) => {
     try {
       await Notification.create({
         recipientId: String(assignment.createdBy),
-        recipientRole: assignment.createdBy === "admin" ? "admin" : "teacher",
+        recipientRole: assignment.createdBy === "admin" ? "admin" : (await User.findById(assignment.createdBy).select("role").lean())?.role || "teacher",
         type: "submission",
         title: "New assignment submission",
         message: `${student.name || student.username} submitted ${assignment.title}.`,
