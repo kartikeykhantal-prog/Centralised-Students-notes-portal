@@ -255,6 +255,18 @@ export const api = {
 
 
   // --------------------------------------------------
+  // NOTIFICATIONS
+  // --------------------------------------------------
+
+  getNotifications: () => request("/notifications"),
+
+  markNotificationRead: (notificationId) =>
+    request(`/notifications/${encodeURIComponent(notificationId)}/read`, { method: "PATCH" }),
+
+  markAllNotificationsRead: () =>
+    request("/notifications/read-all", { method: "PATCH" }),
+
+  // --------------------------------------------------
   // SUBJECT ASSIGNMENTS
   // --------------------------------------------------
 
