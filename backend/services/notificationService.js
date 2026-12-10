@@ -33,39 +33,13 @@ export const notifyStudentsForAcademicTarget = async ({
   const firstSemester = Math.floor((targetSemester - 1) / 2) * 2 + 1;
   const visibleSemesters = [firstSemester, firstSemester + 1];
 
-  // Normalize legacy branch/semester values at query time too. Older student
-  // records may contain lowercase/space-padded branches or string semesters.
+  // Student accounts store normalized branch codes and numeric semesters.
+  // Match those fields directly so the notification query follows the same
+  // academic targeting used by the student portal.
   const students = await User.find({
     role: "student",
-    $expr: {
-      $and: [
-        {
-          $in: [
-            {
-              $toUpper: {
-                $trim: {
-                  input: { $ifNull: ["$branch", ""] }
-                }
-              }
-            },
-            branches
-          ]
-        },
-        {
-          $in: [
-            {
-              $convert: {
-                input: "$currentSemester",
-                to: "int",
-                onError: -1,
-                onNull: -1
-              }
-            },
-            visibleSemesters
-          ]
-        }
-      ]
-    }
+    branch: { $in: branches },
+    currentSemester: { $in: visibleSemesters }
   }).select("_id role").lean();
 
   if (!students.length) {
