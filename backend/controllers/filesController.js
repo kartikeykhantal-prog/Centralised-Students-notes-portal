@@ -384,7 +384,7 @@ const listNotes = asyncHandler(async (req, res) => {
   })
     .sort({ uploadDate: -1 })
     .select(
-      "originalName url publicId resourceType uploadedBy uploadedByName uploadedByRole uploadDate"
+      "originalName url publicId resourceType uploadedBy uploadedByName uploadedByRole uploadDate materialType moduleNumber"
     )
     .lean();
 
@@ -422,6 +422,8 @@ const listNotes = asyncHandler(async (req, res) => {
         fileName: note.originalName,
         url: note.url,
         resourceType: note.resourceType,
+        materialType: note.materialType || "note",
+        moduleNumber: note.moduleNumber || null,
         uploadedBy: note.uploadedBy,
         uploadedByName:
           note.uploadedByName ||
