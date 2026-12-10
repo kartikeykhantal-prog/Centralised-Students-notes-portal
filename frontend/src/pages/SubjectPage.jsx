@@ -5,6 +5,7 @@ import { api } from "../api";
 import { StatusMessage } from "../components/StatusMessage";
 import { SubjectChat } from "../components/SubjectChat";
 import AssignmentSection from "../components/AssignmentSection";
+import "./SubjectPage.css";
 
 export const SubjectPage = ({ isAdmin, user }) => {
   const { subjectId } = useParams();
@@ -14,6 +15,7 @@ export const SubjectPage = ({ isAdmin, user }) => {
   const [selectedFiles, setSelectedFiles] = useState([]);
   const [moduleNumber, setModuleNumber] = useState("1");
   const [materialType, setMaterialType] = useState("note");
+  const [activeMaterialType, setActiveMaterialType] = useState("note");
 
   const [state, setState] = useState({
     loading: true,
@@ -24,6 +26,20 @@ export const SubjectPage = ({ isAdmin, user }) => {
 
   const [teacherCanUpload, setTeacherCanUpload] = useState(false);
   const inputRef = useRef(null);
+
+  const materialSections = [
+    { id: "note", label: "Notes", empty: "No notes uploaded yet." },
+    { id: "pyq", label: "PYQs", empty: "No previous year question papers uploaded yet." },
+    { id: "question_bank", label: "Question Bank", empty: "No question bank files uploaded yet." }
+  ];
+
+  const visibleFiles = files.filter(
+    (file) => (file.materialType || "note") === activeMaterialType
+  );
+
+  const selectedSection =
+    materialSections.find((section) => section.id === activeMaterialType) ||
+    materialSections[0];
 
   const selectedSize = selectedFiles.reduce(
     (total, file) => total + file.size,
@@ -383,78 +399,114 @@ export const SubjectPage = ({ isAdmin, user }) => {
 
       <StatusMessage error={state.error} message={state.message} />
 
-      <div className="notes-panel">
-        <div className="panel-heading">
-          <p className="eyebrow">AVAILABLE NOTES</p>
-          <span>
+      <section className="study-materials-section">
+        <div className="study-materials-heading">
+          <div>
+            <p className="eyebrow">STUDY LIBRARY</p>
+            <h2>Access study materials</h2>
+            <p>Choose a category to view the files uploaded for this subject.</p>
+          </div>
+          <span className="study-material-count">
             {state.loading
               ? "Loading..."
-              : `${files.length} file${files.length === 1 ? "" : "s"}`}
+              : `${files.length} total file${files.length === 1 ? "" : "s"}`}
           </span>
         </div>
 
-        {!state.loading && files.length === 0 && (
-          <p className="empty-state">
-            No notes have been uploaded yet.
-          </p>
-        )}
+        <div className="material-category-tabs" role="tablist" aria-label="Study material categories">
+          {materialSections.map((section) => {
+            const count = files.filter(
+              (file) => (file.materialType || "note") === section.id
+            ).length;
 
-        <div className="file-grid">
-          {files.map((file) => (
-            <article className="note-file-card" key={file.id}>
-              <div className="note-file-icon" aria-hidden="true">
-                📄
-              </div>
-
-              <div className="note-file-details">
-                <span className="note-file-label">STUDY NOTE</span>
-
-                <a
-                  className="file-link"
-                  href={file.url}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  {file.fileName}
-                </a>
-
-                <small className="note-uploader">
-                  Uploaded by: {file.uploadedByName || "Unknown uploader"}
-                </small>
-
-                {file.uploadDate && (
-                  <small className="note-upload-date">
-                    {new Date(file.uploadDate).toLocaleDateString()}
-                  </small>
-                )}
-              </div>
-
-              <div className="note-file-actions">
-                <a
-                  className="download-button"
-                  href={file.url}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  Open
-                </a>
-
-                {(isAdmin || (
-                  user?.role === "teacher" && file.isOwner
-                )) && (
-                  <button
-                    className="delete-button"
-                    type="button"
-                    onClick={() => remove(file)}
-                  >
-                    Delete
-                  </button>
-                )}
-              </div>
-            </article>
-          ))}
+            return (
+              <button
+                key={section.id}
+                id={`material-tab-${section.id}`}
+                type="button"
+                role="tab"
+                aria-selected={activeMaterialType === section.id}
+                aria-controls="study-material-files"
+                className={activeMaterialType === section.id ? "active" : ""}
+                onClick={() => setActiveMaterialType(section.id)}
+              >
+                <span>{section.label}</span>
+                <span className="material-tab-count">{count}</span>
+              </button>
+            );
+          })}
         </div>
-      </div>
+
+        <div className="study-materials-list" id="study-material-files" role="tabpanel" aria-labelledby={`material-tab-${activeMaterialType}`}>
+          <div className="study-material-list-heading">
+            <h3>{selectedSection.label}</h3>
+            <span>{visibleFiles.length} file{visibleFiles.length === 1 ? "" : "s"}</span>
+          </div>
+
+          {!state.loading && visibleFiles.length === 0 && (
+            <p className="empty-state">
+              {selectedSection.empty}
+            </p>
+          )}
+
+          <div className="file-grid">
+            {visibleFiles.map((file) => (
+              <article className="note-file-card" key={file.id}>
+                <div className="note-file-icon" aria-hidden="true">📄</div>
+
+                <div className="note-file-details">
+                  <span className="note-file-label">
+                    {selectedSection.label}
+                    {file.moduleNumber ? ` · Module ${file.moduleNumber}` : ""}
+                  </span>
+
+                  <a
+                    className="file-link"
+                    href={file.url}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {file.fileName}
+                  </a>
+
+                  <small className="note-uploader">
+                    Uploaded by: {file.uploadedByName || "Unknown uploader"}
+                  </small>
+
+                  {file.uploadDate && (
+                    <small className="note-upload-date">
+                      {new Date(file.uploadDate).toLocaleDateString()}
+                    </small>
+                  )}
+                </div>
+
+                <div className="note-file-actions">
+                  <a
+                    className="download-button"
+                    href={file.url}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Open
+                  </a>
+
+                  {(isAdmin || (
+                    user?.role === "teacher" && file.isOwner
+                  )) && (
+                    <button
+                      className="delete-button"
+                      type="button"
+                      onClick={() => remove(file)}
+                    >
+                      Delete
+                    </button>
+                  )}
+                </div>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
 
       <AssignmentSection subjectId={subjectId} user={user} isAdmin={isAdmin} />
       <SubjectChat subject={subject} />
