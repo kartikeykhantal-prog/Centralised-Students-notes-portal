@@ -5,6 +5,7 @@ import { Branch, RefreshToken, Semester, Subject, User } from "../models.js";
 import { ApiError } from "../utils/apiError.js";
 import { ApiResponse } from "../utils/apiResponse.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
+import Notification from "../models/Notification.js";
 
 const validateBranchCodes = async (branchCodes) => {
   if (!Array.isArray(branchCodes) || branchCodes.length !== 1) {
@@ -510,6 +511,25 @@ const updateTeacherAssignments = asyncHandler(async (req, res) => {
     req.body.teachingAssignments
   );
 
+  const previousSubjectIds = new Set([
+    ...(teacher.assignedSubjects || []).map(String),
+    ...(teacher.teachingAssignments || []).flatMap((item) =>
+      (item.branches || []).flatMap((branch) =>
+        (branch.subjects || []).map(String)
+      )
+    )
+  ]);
+  const nextSubjectIds = [
+    ...new Set(teachingAssignments.flatMap((item) =>
+      (item.branches || []).flatMap((branch) =>
+        (branch.subjects || []).map(String)
+      )
+    ))
+  ];
+  const newlyAssignedSubjectIds = nextSubjectIds.filter(
+    (subjectId) => !previousSubjectIds.has(subjectId)
+  );
+
   const legacy = flattenAssignments(teachingAssignments);
 
   teacher.teachingAssignments = teachingAssignments;
@@ -517,6 +537,31 @@ const updateTeacherAssignments = asyncHandler(async (req, res) => {
   teacher.assignedSubjects = legacy.assignedSubjects;
 
   await teacher.save();
+
+  if (newlyAssignedSubjectIds.length) {
+    try {
+      const newlyAssignedSubjects = await Subject.find({
+        subjectId: { $in: newlyAssignedSubjectIds }
+      }).select("title subjectCode semester").lean();
+
+      const subjectSummary = newlyAssignedSubjects
+        .map((subject) => `${subject.subjectCode} — ${subject.title} (Sem ${subject.semester})`)
+        .join(", ");
+
+      await Notification.create({
+        recipientId: String(teacher._id),
+        recipientRole: "teacher",
+        type: "assignment",
+        title: "New teaching assignment",
+        message: subjectSummary
+          ? `You have been assigned: ${subjectSummary}.`
+          : "The administrator has assigned new subjects to your account.",
+        link: "/teacher-dashboard"
+      });
+    } catch (notificationError) {
+      console.warn("[NOTIFICATIONS] Could not notify teacher:", notificationError.message);
+    }
+  }
 
   res.status(200).json(new ApiResponse(200, {
     id: teacher._id,
