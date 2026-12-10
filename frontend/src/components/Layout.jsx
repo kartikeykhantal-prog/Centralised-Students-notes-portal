@@ -233,7 +233,7 @@ export const Layout = ({ children, user, setUser }) => {
           </div>
 
           <div className="topbar-actions">
-            <NotificationBell />
+            {role === "student" && <NotificationBell />}
             <button
               className="icon-button"
               onClick={toggleTheme}
