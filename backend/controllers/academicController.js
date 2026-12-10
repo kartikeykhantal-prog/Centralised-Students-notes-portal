@@ -1,6 +1,7 @@
 
+import mongoose from "mongoose";
 import bcrypt from "bcryptjs";
-import { Branch, Semester, Subject, User } from "../models.js";
+import { Branch, RefreshToken, Semester, Subject, User } from "../models.js";
 import { ApiError } from "../utils/apiError.js";
 import { ApiResponse } from "../utils/apiResponse.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
@@ -576,6 +577,35 @@ const getAllTeachers = asyncHandler(async (req, res) => {
   res.status(200).json(new ApiResponse(200, data, "Teachers fetched successfully"));
 });
 
+const deleteTeacher = asyncHandler(async (req, res) => {
+  const teacherId = req.params.teacherId;
+
+  if (!mongoose.isValidObjectId(teacherId)) {
+    throw new ApiError(400, "Invalid teacher ID");
+  }
+
+  const teacher = await User.findOne({
+    _id: teacherId,
+    role: "teacher"
+  }).select("_id username").lean();
+
+  if (!teacher) {
+    throw new ApiError(404, "Teacher not found");
+  }
+
+  // Revoke refresh sessions so the removed account cannot obtain new access tokens.
+  await RefreshToken.deleteMany({ userId: String(teacher._id) });
+  await User.deleteOne({ _id: teacher._id, role: "teacher" });
+
+  // Keep notes, assignments and submissions as historical academic records.
+  res.status(200).json(
+    new ApiResponse(200, {
+      id: String(teacher._id),
+      username: teacher.username
+    }, "Teacher account deleted successfully")
+  );
+});
+
 const getTeacherAssignments = asyncHandler(async (req, res) => {
   const teacher = await User.findById(req.auth.sub)
     .select("username name assignedSemesters assignedSubjects teachingAssignments")
@@ -609,5 +639,6 @@ export {
   createTeacher,
   updateTeacherAssignments,
   getAllTeachers,
-  getTeacherAssignments
+  getTeacherAssignments,
+  deleteTeacher
 };
