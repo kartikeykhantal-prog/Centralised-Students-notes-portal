@@ -63,7 +63,7 @@ export const StudentDashboard = ({ user }) => {
       <div className="dashboard-welcome">
         <div>
           <span className="dashboard-eyebrow">STUDENT WORKSPACE</span>
-          <h1>Welcome back, {user?.username || "Student"}! 👋</h1>
+          <h1>Welcome back, {user?.name || user?.username || "Student"}! 👋</h1>
           <p>
             Your learning journey continues here. What would you like to study today?
           </p>
