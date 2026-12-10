@@ -7,6 +7,7 @@ import {
   BookOpen,
   RefreshCw,
   Save,
+  Trash2,
   X
 } from "lucide-react";
 import { api } from "../api";
@@ -96,6 +97,8 @@ export const TeachersPage = () => {
   const [selectedSemester, setSelectedSemester] = useState("");
   const [selectedBranch, setSelectedBranch] = useState("");
   const [saving, setSaving] = useState(false);
+  const [deleteConfirmation, setDeleteConfirmation] = useState(false);
+  const [deletingTeacher, setDeletingTeacher] = useState(false);
 
   const loadData = async () => {
     setLoading(true);
@@ -174,6 +177,7 @@ export const TeachersPage = () => {
 
   const openAssignments = (teacher) => {
     setSelectedTeacher(teacher);
+    setDeleteConfirmation(false);
     setSelectedAssignments(
       structuredClone(teacher.teachingAssignments || [])
     );
@@ -245,6 +249,32 @@ export const TeachersPage = () => {
       setError(err.message || "Unable to update assignments.");
     } finally {
       setSaving(false);
+    }
+  };
+
+  const deleteSelectedTeacher = async () => {
+    if (!selectedTeacher || deletingTeacher) return;
+
+    setDeletingTeacher(true);
+    setError("");
+    setMessage("");
+
+    try {
+      await api.deleteTeacher(selectedTeacher.id);
+
+      const deletedName =
+        selectedTeacher.name || selectedTeacher.username;
+
+      setTeachers((current) =>
+        current.filter((teacher) => teacher.id !== selectedTeacher.id)
+      );
+      setSelectedTeacher(null);
+      setDeleteConfirmation(false);
+      setMessage(`Teacher account "${deletedName}" was deleted successfully. Existing notes and assignments have been preserved.`);
+    } catch (err) {
+      setError(err.message || "Unable to delete teacher account.");
+    } finally {
+      setDeletingTeacher(false);
     }
   };
 
@@ -554,25 +584,66 @@ export const TeachersPage = () => {
               )}
             </div>
 
-            <div className="teacher-modal-actions">
-              <button
-                type="button"
-                className="teacher-secondary-button"
-                onClick={() => setSelectedTeacher(null)}
-              >
-                Cancel
-              </button>
+            {deleteConfirmation ? (
+              <div className="teacher-delete-confirmation">
+                <strong>Delete this teacher account?</strong>
+                <p>
+                  {selectedTeacher.name || selectedTeacher.username} will no
+                  longer be able to sign in. Existing notes, assignments and
+                  student submissions will remain available.
+                </p>
+                <div className="teacher-modal-actions">
+                  <button
+                    type="button"
+                    className="teacher-secondary-button"
+                    onClick={() => setDeleteConfirmation(false)}
+                    disabled={deletingTeacher}
+                  >
+                    Keep teacher
+                  </button>
+                  <button
+                    type="button"
+                    className="teacher-danger-button"
+                    onClick={deleteSelectedTeacher}
+                    disabled={deletingTeacher}
+                  >
+                    <Trash2 size={16} />
+                    {deletingTeacher ? "Deleting..." : "Confirm delete"}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="teacher-modal-actions">
+                <button
+                  type="button"
+                  className="teacher-danger-button teacher-delete-trigger"
+                  onClick={() => setDeleteConfirmation(true)}
+                  disabled={saving}
+                >
+                  <Trash2 size={16} />
+                  Delete teacher
+                </button>
 
-              <button
-                type="button"
-                className="teacher-primary-button"
-                onClick={saveAssignments}
-                disabled={saving}
-              >
-                <Save size={17} />
-                {saving ? "Saving..." : "Save assignments"}
-              </button>
-            </div>
+                <button
+                  type="button"
+                  className="teacher-secondary-button"
+                  onClick={() => setSelectedTeacher(null)}
+                  disabled={saving}
+                >
+                  Cancel
+                </button>
+
+                <button
+                  type="button"
+                  className="teacher-primary-button"
+                  onClick={saveAssignments}
+                  disabled={saving || deletingTeacher}
+                >
+                  <Save size={17} />
+                  {saving ? "Saving..." : "Save assignments"}
+                </button>
+              </div>
+            )}
           </div>
         </div>
       )}

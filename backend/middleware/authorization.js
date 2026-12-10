@@ -2,7 +2,7 @@
 import { verifyAccessToken } from "../config/authentication.js";
 import { User, Subject } from "../models.js";
 
-const requireAccessToken = (req, res, next) => {
+const requireAccessToken = async (req, res, next) => {
   const authorizationHeader = req.headers.authorization || "";
 
   if (!authorizationHeader.startsWith("Bearer ")) {
@@ -15,12 +15,32 @@ const requireAccessToken = (req, res, next) => {
     req.auth = verifyAccessToken(
       authorizationHeader.slice("Bearer ".length)
     );
-    next();
   } catch {
     return res.status(401).json({
       message: "Access token is invalid or expired"
     });
   }
+
+  // Teacher access tokens are stateless JWTs, so check the account still exists.
+  // This makes deleting a teacher effective immediately, even for an unexpired token.
+  if (req.auth.role === "teacher") {
+    try {
+      const activeTeacher = await User.exists({
+        _id: req.auth.sub,
+        role: "teacher"
+      });
+
+      if (!activeTeacher) {
+        return res.status(401).json({
+          message: "Teacher account is unavailable"
+        });
+      }
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  next();
 };
 
 const requireSuperAdmin = (req, res, next) => {
