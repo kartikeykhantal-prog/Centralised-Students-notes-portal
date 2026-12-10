@@ -67,7 +67,8 @@ export const Layout = ({ children, user, setUser }) => {
 
   const closeMobileMenu = () => setMobileMenuOpen(false);
 
-  const initial = (user?.username || "U").charAt(0).toUpperCase();
+  const displayName = user?.name || user?.username || "User";
+  const initial = displayName.charAt(0).toUpperCase();
 
   if (!isLoggedIn) {
     return (
@@ -185,7 +186,7 @@ export const Layout = ({ children, user, setUser }) => {
             </div>
 
             <div className="sidebar-user-info">
-              <strong>{user?.username || "User"}</strong>
+              <strong>{displayName}</strong>
               <span>
                 {role === "admin" ? "Super Admin" : role}
               </span>
@@ -248,7 +249,7 @@ export const Layout = ({ children, user, setUser }) => {
               <div className="profile-avatar">{initial}</div>
 
               <div className="profile-details">
-                <strong>{user?.username}</strong>
+                <strong>{displayName}</strong>
                 <span>
                   {isSuperAdmin ? "Super Admin" : role}
                 </span>

@@ -85,6 +85,7 @@ const issueTokens = async (res, user) => {
     user: {
       id: user.id,
       username: user.username,
+      name: user.name || user.username,
       role: user.role
     }
   };
@@ -161,6 +162,7 @@ const registerStudent = asyncHandler(async (req, res) => {
   const userDetails = {
     id: newUser.id,
     username: newUser.username,
+    name: newUser.name,
     role: newUser.role
   };
 
@@ -190,6 +192,7 @@ const loginUser = asyncHandler(async (req, res) => {
     user = {
       id: "admin",
       username,
+      name: process.env.ADMIN_NAME?.trim() || username,
       role: "admin"
     };
   } else {
@@ -235,9 +238,20 @@ const loginUser = asyncHandler(async (req, res) => {
       }
     }
 
+    let accountName = account.name;
+
+    if (account.role === "student" && !accountName) {
+      const authorizedStudent = await AuthorizedStudent.findOne({
+        usn: account.username.toUpperCase(),
+        isAuthorized: true
+      }).select("name").lean();
+      accountName = authorizedStudent?.name;
+    }
+
     user = {
       id: account.id,
       username: account.username,
+      name: accountName || account.username,
       role: account.role
     };
   }
@@ -281,9 +295,32 @@ const refreshUserSession = asyncHandler(async (req, res) => {
   savedToken.revokedAt = new Date();
   await savedToken.save();
 
+  let name = savedToken.username;
+
+  if (savedToken.role === "admin" && tokenPayload.sub === "admin") {
+    name = process.env.ADMIN_NAME?.trim() || savedToken.username;
+  } else {
+    const account = await User.findById(tokenPayload.sub).select("name username").lean();
+
+    if (!account) {
+      throw new ApiError(401, "User account is unavailable");
+    }
+
+    name = account.name || account.username || savedToken.username;
+
+    if (savedToken.role === "student" && !account.name) {
+      const authorizedStudent = await AuthorizedStudent.findOne({
+        usn: savedToken.username.toUpperCase(),
+        isAuthorized: true
+      }).select("name").lean();
+      name = authorizedStudent?.name || name;
+    }
+  }
+
   const user = {
     id: tokenPayload.sub,
     username: savedToken.username,
+    name,
     role: savedToken.role
   };
 

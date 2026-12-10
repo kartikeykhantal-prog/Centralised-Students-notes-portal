@@ -59,7 +59,7 @@ export const TeacherDashboard = ({ user }) => {
           </span>
 
           <h1>
-            Welcome back, {user?.username || "Teacher"}! 👋
+            Welcome back, {user?.name || user?.username || "Teacher"}! 👋
           </h1>
 
           <p>
