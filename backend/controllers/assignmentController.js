@@ -7,6 +7,7 @@ import {
 } from "../models.js";
 import { ApiError } from "../utils/apiError.js";
 import Notification from "../models/Notification.js";
+import { notifyStudentsForAcademicTarget } from "../services/notificationService.js";
 import {
   uploadToCloudinary,
   deleteFromCloudinary
@@ -248,6 +249,21 @@ export const createAssignment = asyncHandler(async (req, res) => {
       createdByName: req.auth.teacherName || req.auth.username || req.auth.role,
       isPublished: true
     });
+
+    // Assignment is already saved and published; notification failures must
+    // not turn a successful assignment creation into a failed API response.
+    try {
+      await notifyStudentsForAcademicTarget({
+        branchCodes: getSubjectBranches(subject),
+        semester: subject.semester,
+        type: "assignment",
+        title: "New assignment published",
+        message: `A new assignment, "${title}", is available for ${subject.title || subject.subjectCode}.`,
+        link: "/notes"
+      });
+    } catch (notificationError) {
+      console.warn("[NOTIFICATIONS] Could not notify students about assignment:", notificationError.message);
+    }
 
     return res.status(201).json({
       success: true,
