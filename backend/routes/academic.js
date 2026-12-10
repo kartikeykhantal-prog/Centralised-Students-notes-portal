@@ -29,6 +29,11 @@ router.get(
   requireSuperAdmin,
   academicController.getAllTeachers
 );
+router.delete(
+  "/teachers/:teacherId",
+  requireSuperAdmin,
+  academicController.deleteTeacher
+);
 
 router.get(
   "/teacher/assignments",
