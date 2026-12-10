@@ -30,13 +30,69 @@
   line-height: 1;
 }
 
+/* Keep the popover readable in both themes, independent of inherited dashboard styles. */
+:root[data-theme="dark"] .notification-root .notification-panel {
+  background: #151827;
+  color: #f3f4ff;
+  border-color: #30364f;
+}
+
+:root[data-theme="dark"] .notification-root .notification-panel-header,
+:root[data-theme="dark"] .notification-root .notification-panel-footer {
+  background: #151827;
+  border-color: #30364f;
+}
+
+:root[data-theme="dark"] .notification-root .notification-panel-header strong,
+:root[data-theme="dark"] .notification-root .notification-item-copy strong,
+:root[data-theme="dark"] .notification-root .notification-empty strong {
+  color: #f3f4ff;
+}
+
+:root[data-theme="dark"] .notification-root .notification-panel-header span,
+:root[data-theme="dark"] .notification-root .notification-item-copy > span,
+:root[data-theme="dark"] .notification-root .notification-item-copy time,
+:root[data-theme="dark"] .notification-root .notification-empty span,
+:root[data-theme="dark"] .notification-root .notification-panel-footer {
+  color: #aab1ca;
+}
+
+:root[data-theme="dark"] .notification-root .notification-list {
+  background: #151827;
+}
+
+:root[data-theme="light"] .notification-root .notification-panel {
+  background: #ffffff;
+  color: #171b2e;
+  border-color: #e3e6f0;
+}
+
+:root[data-theme="light"] .notification-root .notification-panel-header,
+:root[data-theme="light"] .notification-root .notification-list {
+  background: #ffffff;
+}
+
+:root[data-theme="light"] .notification-root .notification-panel-header strong,
+:root[data-theme="light"] .notification-root .notification-item-copy strong,
+:root[data-theme="light"] .notification-root .notification-empty strong {
+  color: #171b2e;
+}
+
+:root[data-theme="light"] .notification-root .notification-panel-header span,
+:root[data-theme="light"] .notification-root .notification-item-copy > span,
+:root[data-theme="light"] .notification-root .notification-item-copy time,
+:root[data-theme="light"] .notification-root .notification-empty span,
+:root[data-theme="light"] .notification-root .notification-panel-footer {
+  color: #68718a;
+}
+
 .notification-panel {
   position: absolute;
   top: calc(100% + 14px);
   right: 0;
   z-index: 1000;
   display: flex;
-  width: min(400px, calc(100vw - 28px));
+  width: min(390px, calc(100vw - 28px));
   max-height: min(580px, calc(100vh - 100px));
   flex-direction: column;
   overflow: hidden;
