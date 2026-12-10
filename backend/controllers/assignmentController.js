@@ -7,7 +7,6 @@ import {
 } from "../models.js";
 import { ApiError } from "../utils/apiError.js";
 import Notification from "../models/Notification.js";
-import { notifyStudentsForAcademicTarget } from "../services/notificationService.js";
 import {
   uploadToCloudinary,
   deleteFromCloudinary
