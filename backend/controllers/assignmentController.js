@@ -250,19 +250,6 @@ export const createAssignment = asyncHandler(async (req, res) => {
       isPublished: true
     });
 
-    try {
-      await notifyStudentsForAcademicTarget({
-        branchCodes: assignment.branchCodes,
-        semester: assignment.semester,
-        type: "assignment",
-        title: "New assignment published",
-        message: `${assignment.title} has been published for ${assignment.subjectTitle}.`,
-        link: "/notes"
-      });
-    } catch (notificationError) {
-      console.warn("[NOTIFICATIONS] Could not notify students:", notificationError.message);
-    }
-
     return res.status(201).json({
       success: true,
       message: "Assignment created successfully",
