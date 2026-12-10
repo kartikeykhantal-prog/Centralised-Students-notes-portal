@@ -547,15 +547,16 @@ const updateTeacherAssignments = asyncHandler(async (req, res) => {
       const subjectSummary = newlyAssignedSubjects
         .map((subject) => `${subject.subjectCode} — ${subject.title} (Sem ${subject.semester})`)
         .join(", ");
+      const notificationMessage = subjectSummary
+        ? `You have been assigned: ${subjectSummary}.`.slice(0, 500)
+        : "The administrator has assigned new subjects to your account.";
 
       await Notification.create({
         recipientId: String(teacher._id),
         recipientRole: "teacher",
         type: "assignment",
         title: "New teaching assignment",
-        message: subjectSummary
-          ? `You have been assigned: ${subjectSummary}.`
-          : "The administrator has assigned new subjects to your account.",
+        message: notificationMessage,
         link: "/teacher-dashboard"
       });
     } catch (notificationError) {
