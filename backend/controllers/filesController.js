@@ -12,6 +12,7 @@ import { ApiError } from "../utils/apiError.js";
 import { ApiResponse } from "../utils/apiResponse.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { queueMaterialForAI } from "../services/aiService.js";
+import { notifyStudentsForAcademicTarget } from "../services/notificationService.js";
 
 const logUpload = (message, details = {}) => {
   console.log(`[UPLOAD-DIAG] ${message}`, details);
@@ -355,6 +356,29 @@ const uploadNotes = asyncHandler(async (req, res) => {
         }
       );
     }
+  }
+
+  // Notify students in the matching branch and academic year.
+  try {
+    const branchCodes = subjectDetails?.branchCodes?.length
+      ? subjectDetails.branchCodes
+      : branchCode ? [branchCode] : [];
+    const materialLabel = {
+      note: "notes",
+      pyq: "previous-year questions",
+      question_bank: "question bank"
+    }[materialType];
+
+    await notifyStudentsForAcademicTarget({
+      branchCodes,
+      semester: subjectDetails?.semester,
+      type: "material",
+      title: "New study material available",
+      message: `New ${materialLabel} uploaded for ${subjectDetails?.title || subjectId}, Module ${moduleNumber}.`,
+      link: "/notes"
+    });
+  } catch (notificationError) {
+    console.warn("[NOTIFICATIONS] Could not notify students:", notificationError.message);
   }
 
   const message = aiQueued > 0

@@ -6,6 +6,8 @@ import {
   User
 } from "../models.js";
 import { ApiError } from "../utils/apiError.js";
+import Notification from "../models/Notification.js";
+import { notifyStudentsForAcademicTarget } from "../services/notificationService.js";
 import {
   uploadToCloudinary,
   deleteFromCloudinary
@@ -248,6 +250,21 @@ export const createAssignment = asyncHandler(async (req, res) => {
       isPublished: true
     });
 
+    // Assignment is already saved and published; notification failures must
+    // not turn a successful assignment creation into a failed API response.
+    try {
+      await notifyStudentsForAcademicTarget({
+        branchCodes: getSubjectBranches(subject),
+        semester: subject.semester,
+        type: "assignment",
+        title: "New assignment published",
+        message: `A new assignment, "${title}", is available for ${subject.title || subject.subjectCode}.`,
+        link: "/notes"
+      });
+    } catch (notificationError) {
+      console.warn("[NOTIFICATIONS] Could not notify students about assignment:", notificationError.message);
+    }
+
     return res.status(201).json({
       success: true,
       message: "Assignment created successfully",
@@ -445,6 +462,19 @@ export const submitAssignment = asyncHandler(async (req, res) => {
       await removeAttachment(previousAttachment);
     }
 
+    try {
+      await Notification.create({
+        recipientId: String(assignment.createdBy),
+        recipientRole: assignment.createdBy === "admin" ? "admin" : (await User.findById(assignment.createdBy).select("role").lean())?.role || "teacher",
+        type: "submission",
+        title: "New assignment submission",
+        message: `${student.name || student.username} submitted ${assignment.title}.`,
+        link: assignment.createdBy === "admin" ? "/admin-dashboard" : "/teacher-subjects"
+      });
+    } catch (notificationError) {
+      console.warn("[NOTIFICATIONS] Could not notify assignment creator:", notificationError.message);
+    }
+
     return res.status(200).json({
       success: true,
       message: submission.status === "late"
@@ -534,6 +564,19 @@ export const reviewSubmission = asyncHandler(async (req, res) => {
   );
 
   if (!submission) throw new ApiError(404, "Submission not found");
+
+  try {
+    await Notification.create({
+      recipientId: String(submission.studentId),
+      recipientRole: "student",
+      type: "feedback",
+      title: "Your assignment was reviewed",
+      message: grade ? `Your submission received grade: ${grade}.` : "Your teacher has reviewed your assignment submission.",
+      link: "/notes"
+    });
+  } catch (notificationError) {
+    console.warn("[NOTIFICATIONS] Could not notify student about review:", notificationError.message);
+  }
 
   res.json({
     success: true,

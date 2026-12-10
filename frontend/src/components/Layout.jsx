@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 
 import { api } from "../api";
+import NotificationBell from "./NotificationBell";
 import { useTheme } from "../context/ThemeContext";
 
 export const Layout = ({ children, user, setUser }) => {
@@ -232,6 +233,7 @@ export const Layout = ({ children, user, setUser }) => {
           </div>
 
           <div className="topbar-actions">
+            {role === "student" && <NotificationBell />}
             <button
               className="icon-button"
               onClick={toggleTheme}
