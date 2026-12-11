@@ -41,6 +41,7 @@ const AssignmentSection = ({ subjectId, user, isAdmin }) => {
   const [submittingId, setSubmittingId] = useState(null);
   const [expandedSubmissions, setExpandedSubmissions] = useState({});
   const [submissions, setSubmissions] = useState({});
+  const [loadingSubmissions, setLoadingSubmissions] = useState({});
   const [reviewForms, setReviewForms] = useState({});
   const [reviewingId, setReviewingId] = useState(null);
 
@@ -186,12 +187,25 @@ const AssignmentSection = ({ subjectId, user, isAdmin }) => {
   const toggleSubmissions = async (assignment) => {
     const currentlyOpen = Boolean(expandedSubmissions[assignment.id]);
 
+    if (currentlyOpen) {
+      setExpandedSubmissions((current) => ({
+        ...current,
+        [assignment.id]: false
+      }));
+      return;
+    }
+
+    // Always refresh when the panel is opened. An earlier empty result must
+    // not stay cached after a student submits the assignment.
     setExpandedSubmissions((current) => ({
       ...current,
-      [assignment.id]: !currentlyOpen
+      [assignment.id]: true
     }));
-
-    if (currentlyOpen || submissions[assignment.id]) return;
+    setLoadingSubmissions((current) => ({
+      ...current,
+      [assignment.id]: true
+    }));
+    setError("");
 
     try {
       const response = await api.getAssignmentSubmissions(
@@ -201,11 +215,16 @@ const AssignmentSection = ({ subjectId, user, isAdmin }) => {
 
       setSubmissions((current) => ({
         ...current,
-        [assignment.id]: response.data || []
+        [assignment.id]: Array.isArray(response.data) ? response.data : []
       }));
     } catch (err) {
       setError(err.message || "Unable to load student submissions.");
       setExpandedSubmissions((current) => ({
+        ...current,
+        [assignment.id]: false
+      }));
+    } finally {
+      setLoadingSubmissions((current) => ({
         ...current,
         [assignment.id]: false
       }));
@@ -473,7 +492,11 @@ const AssignmentSection = ({ subjectId, user, isAdmin }) => {
                           {(submissions[assignment.id] || []).length})
                         </h4>
 
-                        {(submissions[assignment.id] || []).length === 0 ? (
+                        {loadingSubmissions[assignment.id] ? (
+                          <p className="assignment-empty-inline">
+                            Refreshing student submissions...
+                          </p>
+                        ) : (submissions[assignment.id] || []).length === 0 ? (
                           <p className="assignment-empty-inline">
                             No students have submitted this assignment yet.
                           </p>
