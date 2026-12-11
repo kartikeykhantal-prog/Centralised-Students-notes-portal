@@ -200,6 +200,13 @@
   border-bottom-left-radius: 4px;
 }
 
+/* Global styles.css assigns muted text directly to Markdown paragraphs.
+   Override those child styles inside outgoing purple chat bubbles. */
+.floating-ai-message.user .floating-ai-message-content,
+.floating-ai-message.user .floating-ai-message-content * {
+  color: #fff !important;
+}
+
 .floating-ai-message-content > :first-child {
   margin-top: 0;
 }
