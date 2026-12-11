@@ -133,9 +133,29 @@ const uploadNotes = asyncHandler(async (req, res) => {
   const materialType =
     req.body?.materialType ?? "note";
 
+  let displayTitles = [];
+  try {
+    displayTitles = JSON.parse(req.body?.displayTitles || "[]");
+  } catch {
+    throw new ApiError(400, "Invalid material titles");
+  }
+
+  if (
+    !Array.isArray(displayTitles) ||
+    displayTitles.length !== req.files.length ||
+    displayTitles.some((title) =>
+      typeof title !== "string" || !title.trim() || title.trim().length > 100
+    )
+  ) {
+    throw new ApiError(400, "Enter a title of up to 100 characters for every selected file");
+  }
+
+  displayTitles = displayTitles.map((title) => title.trim());
+
   logUpload("Validating upload fields", {
     moduleNumber,
-    materialType
+    materialType,
+    titledFileCount: displayTitles.length
   });
 
   if (
@@ -241,6 +261,7 @@ const uploadNotes = asyncHandler(async (req, res) => {
       const savedNote = await Note.create({
         fileName: cloudFile.public_id,
         originalName: file.originalname,
+        displayTitle: displayTitles[savedNotes.length],
         noteText: noteText.slice(0, 200000),
         url: cloudFile.secure_url,
         publicId: cloudFile.public_id,
@@ -408,7 +429,7 @@ const listNotes = asyncHandler(async (req, res) => {
   })
     .sort({ uploadDate: -1 })
     .select(
-      "originalName url publicId resourceType uploadedBy uploadedByName uploadedByRole uploadDate materialType moduleNumber"
+      "displayTitle url publicId resourceType uploadedBy uploadedByName uploadedByRole uploadDate materialType moduleNumber"
     )
     .lean();
 
@@ -443,7 +464,7 @@ const listNotes = asyncHandler(async (req, res) => {
 
       return {
         id: note.publicId,
-        fileName: note.originalName,
+        displayTitle: note.displayTitle || "",
         url: note.url,
         resourceType: note.resourceType,
         materialType: note.materialType || "note",
