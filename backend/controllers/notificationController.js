@@ -35,6 +35,10 @@ export const listNotifications = asyncHandler(async (req, res) => {
 });
 
 export const markNotificationRead = asyncHandler(async (req, res) => {
+  if (req.auth.role !== "student") {
+    throw new ApiError(403, "Only students can manage student notifications");
+  }
+
   if (!mongoose.isValidObjectId(req.params.notificationId)) {
     throw new ApiError(400, "Invalid notification ID");
   }
@@ -51,10 +55,31 @@ export const markNotificationRead = asyncHandler(async (req, res) => {
 });
 
 export const markAllNotificationsRead = asyncHandler(async (req, res) => {
+  if (req.auth.role !== "student") {
+    throw new ApiError(403, "Only students can manage student notifications");
+  }
+
   await Notification.updateMany(
     { recipientId: String(req.auth.sub), recipientRole: "student", isRead: false },
     { $set: { isRead: true } }
   );
 
   res.json({ success: true, message: "All notifications marked as read" });
+});
+
+export const clearAllNotifications = asyncHandler(async (req, res) => {
+  if (req.auth.role !== "student") {
+    throw new ApiError(403, "Only students can clear student notifications");
+  }
+
+  const result = await Notification.deleteMany({
+    recipientId: String(req.auth.sub),
+    recipientRole: "student"
+  });
+
+  res.json({
+    success: true,
+    message: "All notifications cleared",
+    deletedCount: result.deletedCount
+  });
 });
