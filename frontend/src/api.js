@@ -1,4 +1,4 @@
-
+ 
 const API_BASE = "/api";
 
 let accessToken = null;
@@ -266,6 +266,9 @@ export const api = {
   markAllNotificationsRead: () =>
     request("/notifications/read-all", { method: "PATCH" }),
 
+  clearAllNotifications: () =>
+    request("/notifications/clear-all", { method: "DELETE" }),
+
   // --------------------------------------------------
   // SUBJECT ASSIGNMENTS
   // --------------------------------------------------
@@ -324,4 +327,4 @@ export const api = {
         body: JSON.stringify(review)
       }
     )
-}
+};
