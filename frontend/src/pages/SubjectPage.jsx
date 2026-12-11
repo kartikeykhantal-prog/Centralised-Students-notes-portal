@@ -13,6 +13,7 @@ export const SubjectPage = ({ isAdmin, user }) => {
   const [subject, setSubject] = useState(null);
   const [files, setFiles] = useState([]);
   const [selectedFiles, setSelectedFiles] = useState([]);
+  const [fileTitles, setFileTitles] = useState({});
   const [moduleNumber, setModuleNumber] = useState("1");
   const [materialType, setMaterialType] = useState("note");
   const [activeMaterialType, setActiveMaterialType] = useState("note");
@@ -41,6 +42,28 @@ export const SubjectPage = ({ isAdmin, user }) => {
     materialSections.find((section) => section.id === activeMaterialType) ||
     materialSections[0];
 
+  const getFileKey = (file) => `${file.name}-${file.size}-${file.lastModified}`;
+
+  const getSuggestedTitle = (file) => file.name
+    .replace(/\.[^.]+$/, "")
+    .replace(/[_-]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 100);
+
+  const groupedFiles = visibleFiles.reduce((groups, file) => {
+    const key = String(file.moduleNumber || "other");
+    if (!groups[key]) groups[key] = [];
+    groups[key].push(file);
+    return groups;
+  }, {});
+
+  const moduleGroups = Object.entries(groupedFiles).sort(([a], [b]) => {
+    if (a === "other") return 1;
+    if (b === "other") return -1;
+    return Number(a) - Number(b);
+  });
+
   const selectedSize = selectedFiles.reduce(
     (total, file) => total + file.size,
     0
@@ -62,21 +85,20 @@ export const SubjectPage = ({ isAdmin, user }) => {
     if (!newFiles.length) return;
 
     setSelectedFiles((currentFiles) => {
-      const existingFiles = new Set(
-        currentFiles.map(
-          (file) => `${file.name}-${file.size}-${file.lastModified}`
-        )
-      );
-
+      const existingFiles = new Set(currentFiles.map(getFileKey));
       const uniqueNewFiles = newFiles.filter(
-        (file) =>
-          !existingFiles.has(
-            `${file.name}-${file.size}-${file.lastModified}`
-          )
+        (file) => !existingFiles.has(getFileKey(file))
       );
-
       return [...currentFiles, ...uniqueNewFiles];
     });
+
+    setFileTitles((current) => ({
+      ...current,
+      ...Object.fromEntries(newFiles.map((file) => [
+        getFileKey(file),
+        current[getFileKey(file)] || getSuggestedTitle(file)
+      ]))
+    }));
 
     setState((current) => ({
       ...current,
@@ -94,6 +116,11 @@ export const SubjectPage = ({ isAdmin, user }) => {
     setSelectedFiles((currentFiles) =>
       currentFiles.filter((file) => file !== fileToRemove)
     );
+    setFileTitles((current) => {
+      const next = { ...current };
+      delete next[getFileKey(fileToRemove)];
+      return next;
+    });
   };
 
   const loadFiles = async () => {
@@ -210,6 +237,9 @@ export const SubjectPage = ({ isAdmin, user }) => {
 
     formData.append("moduleNumber", moduleNumber);
     formData.append("materialType", materialType);
+    formData.append("displayTitles", JSON.stringify(
+      selectedFiles.map((file) => fileTitles[getFileKey(file)] || "")
+    ));
 
     setState({
       loading: false,
@@ -222,6 +252,7 @@ export const SubjectPage = ({ isAdmin, user }) => {
       const response = await api.uploadFiles(subjectId, formData);
       await loadFiles();
       setSelectedFiles([]);
+      setFileTitles({});
 
       if (inputRef.current) {
         inputRef.current.value = "";
@@ -368,19 +399,28 @@ export const SubjectPage = ({ isAdmin, user }) => {
               </div>
 
               {selectedFiles.map((file) => (
-                <span
-                  className="selected-file-name"
-                  key={`${file.name}-${file.lastModified}`}
-                >
-                  <span>{file.name}</span>
-                  <button
-                    type="button"
-                    onClick={() => removeSelectedFile(file)}
-                    aria-label={`Remove ${file.name}`}
-                  >
-                    Remove
-                  </button>
-                </span>
+                <div className="selected-file-editor" key={getFileKey(file)}>
+                  <div className="selected-file-editor-heading">
+                    <span className="selected-file-source" title={file.name}>{file.name}</span>
+                    <button type="button" onClick={() => removeSelectedFile(file)} aria-label={`Remove ${file.name}`}>
+                      Remove
+                    </button>
+                  </div>
+                  <label className="material-title-field">
+                    Student-facing title
+                    <input
+                      type="text"
+                      value={fileTitles[getFileKey(file)] || ""}
+                      maxLength={100}
+                      required
+                      placeholder="e.g. Introduction and key concepts"
+                      onChange={(event) => setFileTitles((current) => ({
+                        ...current,
+                        [getFileKey(file)]: event.target.value
+                      }))}
+                    />
+                  </label>
+                </div>
               ))}
             </div>
           )}
@@ -449,60 +489,48 @@ export const SubjectPage = ({ isAdmin, user }) => {
             </p>
           )}
 
-          <div className="file-grid">
-            {visibleFiles.map((file) => (
-              <article className="note-file-card" key={file.id}>
-                <div className="note-file-icon" aria-hidden="true">📄</div>
-
-                <div className="note-file-details">
-                  <a
-                    className="file-link"
-                    href={file.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    aria-label={`${selectedSection.label} for Module ${file.moduleNumber || "not specified"}`}
-                  >
-                    {file.moduleNumber
-                      ? `${selectedSection.label} for Module ${file.moduleNumber}`
-                      : selectedSection.label}
-                  </a>
-
-                  <small className="note-uploader">
-                    Uploaded by: {file.uploadedByName || "Unknown uploader"}
-                  </small>
-
-                  {file.uploadDate && (
-                    <small className="note-upload-date">
-                      {new Date(file.uploadDate).toLocaleDateString()}
-                    </small>
-                  )}
+          <div className="module-material-groups">
+            {moduleGroups.map(([moduleKey, groupFiles]) => (
+              <details className="module-material-group" key={moduleKey}>
+                <summary className="module-material-summary">
+                  <span className="module-material-summary-copy">
+                    <strong>{moduleKey === "other" ? "Other materials" : `Module ${moduleKey}`}</strong>
+                    <small>{selectedSection.label}</small>
+                  </span>
+                  <span className="module-material-summary-meta">
+                    {groupFiles.length} file{groupFiles.length === 1 ? "" : "s"}
+                    <span className="module-material-chevron" aria-hidden="true">⌄</span>
+                  </span>
+                </summary>
+                <div className="file-grid module-material-files">
+                  {groupFiles.map((file, index) => (
+                    <article className="note-file-card" key={file.id}>
+                      <div className="note-file-icon" aria-hidden="true">📄</div>
+                      <div className="note-file-details">
+                        <a className="file-link" href={file.url} target="_blank" rel="noreferrer">
+                          {file.displayTitle || `Study material ${index + 1}`}
+                        </a>
+                        <small className="note-uploader">
+                          Uploaded by: {file.uploadedByName || "Unknown uploader"}
+                        </small>
+                        {file.uploadDate && (
+                          <small className="note-upload-date">
+                            {new Date(file.uploadDate).toLocaleDateString()}
+                          </small>
+                        )}
+                      </div>
+                      <div className="note-file-actions">
+                        <a className="download-button" href={file.url} target="_blank" rel="noreferrer">Open</a>
+                        {(isAdmin || (user?.role === "teacher" && file.isOwner)) && (
+                          <button className="delete-button" type="button" onClick={() => remove(file)}>Delete</button>
+                        )}
+                      </div>
+                    </article>
+                  ))}
                 </div>
-
-                <div className="note-file-actions">
-                  <a
-                    className="download-button"
-                    href={file.url}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    Open
-                  </a>
-
-                  {(isAdmin || (
-                    user?.role === "teacher" && file.isOwner
-                  )) && (
-                    <button
-                      className="delete-button"
-                      type="button"
-                      onClick={() => remove(file)}
-                    >
-                      Delete
-                    </button>
-                  )}
-                </div>
-              </article>
+              </details>
             ))}
-          </div>
+          </div>          </div>
         </div>
       </section>
 
