@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Bell, CheckCheck, FileText, ClipboardList, MessageCircle, Megaphone, X } from "lucide-react";
+import { Bell, CheckCheck, FileText, ClipboardList, MessageCircle, Megaphone, X, Trash2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { api } from "../api";
 import "./NotificationBell.css";
@@ -27,6 +27,7 @@ export default function NotificationBell() {
   const [items, setItems] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(false);
+  const [clearing, setClearing] = useState(false);
   const [error, setError] = useState("");
   const rootRef = useRef(null);
   const navigate = useNavigate();
@@ -84,6 +85,27 @@ export default function NotificationBell() {
     }
   };
 
+  const clearAll = async () => {
+    if (!items.length || clearing) return;
+
+    const confirmed = window.confirm(
+      "Permanently delete all your notifications? This action cannot be undone."
+    );
+    if (!confirmed) return;
+
+    setClearing(true);
+    setError("");
+    try {
+      await api.clearAllNotifications();
+      setItems([]);
+      setUnreadCount(0);
+    } catch (err) {
+      setError(err.message || "Unable to clear notifications");
+    } finally {
+      setClearing(false);
+    }
+  };
+
   return (
     <div className="notification-root" ref={rootRef}>
       <button className="icon-button notification-trigger" type="button" aria-label={`Notifications, ${unreadCount} unread`} aria-expanded={open} onClick={() => { setOpen((value) => !value); if (!open) loadNotifications(true); }}>
@@ -96,7 +118,8 @@ export default function NotificationBell() {
           <header className="notification-panel-header">
             <div><strong>Notifications</strong><span>{unreadCount ? `${unreadCount} unread` : "You're all caught up"}</span></div>
             <div className="notification-panel-actions">
-              {unreadCount > 0 && <button type="button" onClick={markAllRead} title="Mark all as read"><CheckCheck size={17} /></button>}
+              {unreadCount > 0 && <button type="button" onClick={markAllRead} title="Mark all as read" aria-label="Mark all as read"><CheckCheck size={17} /></button>}
+              {items.length > 0 && <button className="notification-clear-button" type="button" onClick={clearAll} disabled={clearing} title="Permanently clear all notifications" aria-label="Clear all notifications"><Trash2 size={16} /><span>{clearing ? "Clearing…" : "Clear all"}</span></button>}
               <button type="button" onClick={() => setOpen(false)} aria-label="Close notifications"><X size={17} /></button>
             </div>
           </header>
