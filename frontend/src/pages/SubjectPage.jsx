@@ -455,18 +455,16 @@ export const SubjectPage = ({ isAdmin, user }) => {
                 <div className="note-file-icon" aria-hidden="true">📄</div>
 
                 <div className="note-file-details">
-                  <span className="note-file-label">
-                    {selectedSection.label}
-                    {file.moduleNumber ? ` · Module ${file.moduleNumber}` : ""}
-                  </span>
-
                   <a
                     className="file-link"
                     href={file.url}
                     target="_blank"
                     rel="noreferrer"
+                    aria-label={`${selectedSection.label} for Module ${file.moduleNumber || "not specified"}`}
                   >
-                    {file.fileName}
+                    {file.moduleNumber
+                      ? `${selectedSection.label} for Module ${file.moduleNumber}`
+                      : selectedSection.label}
                   </a>
 
                   <small className="note-uploader">
