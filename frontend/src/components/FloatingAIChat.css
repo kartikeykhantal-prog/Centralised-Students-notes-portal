@@ -200,6 +200,13 @@
   border-bottom-left-radius: 4px;
 }
 
+/* Global styles.css assigns muted text directly to Markdown paragraphs.
+   Override those child styles inside outgoing purple chat bubbles. */
+.floating-ai-message.user .floating-ai-message-content,
+.floating-ai-message.user .floating-ai-message-content * {
+  color: #fff !important;
+}
+
 .floating-ai-message-content > :first-child {
   margin-top: 0;
 }
@@ -400,3 +407,49 @@
     min-height: 350px;
   }
 }
+
+/* Keep the chatbot composer isolated from the dashboard's global form styles.
+   styles.css is loaded after component styles and applies broad textarea rules. */
+.floating-ai-root .floating-ai-composer textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 48px;
+  max-height: 110px;
+  margin: 0;
+  padding: 2px 1px;
+  resize: vertical;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  box-shadow: none;
+  background: transparent;
+  color: var(--text, #252333);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.floating-ai-root .floating-ai-composer textarea:hover,
+.floating-ai-root .floating-ai-composer textarea:focus {
+  border: 0;
+  outline: none;
+  box-shadow: none;
+}
+
+.floating-ai-root .floating-ai-composer textarea:focus-visible {
+  outline: 2px solid rgba(98, 85, 220, 0.35);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+.floating-ai-root .floating-ai-composer textarea::placeholder {
+  color: var(--muted, #999);
+  opacity: 1;
+}
+
+.floating-ai-root .floating-ai-composer textarea:disabled {
+  background: transparent;
+  color: var(--muted, #777);
+  cursor: not-allowed;
+}
+
