@@ -530,7 +530,7 @@ export const SubjectPage = ({ isAdmin, user }) => {
                 </div>
               </details>
             ))}
-          </div>          </div>
+          </div>
         </div>
       </section>
 
