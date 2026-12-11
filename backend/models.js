@@ -11,6 +11,7 @@ const contactSchema = new mongoose.Schema({
 const notesSchema = new mongoose.Schema({
   fileName: { type: String, required: true },
   originalName: { type: String, required: true },
+  displayTitle: { type: String, trim: true, maxlength: 100, default: "" },
   noteText: { type: String, default: "" },
   url: { type: String, required: true },
   publicId: { type: String, required: true },
