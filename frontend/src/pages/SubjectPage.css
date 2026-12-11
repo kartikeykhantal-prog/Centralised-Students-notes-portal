@@ -104,3 +104,27 @@
   .material-category-tabs { grid-template-columns: 1fr; gap: 8px; margin: 16px 0; }
   .material-category-tabs button { min-height: 48px; }
 }
+
+
+/* Group study files by module and support teacher-defined display titles. */
+.module-material-groups { display: grid; gap: 12px; }
+.module-material-group { overflow: hidden; background: var(--surface-muted); border: 1px solid var(--border); border-radius: var(--radius-md); }
+.module-material-summary { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 68px; padding: 14px 16px; cursor: pointer; list-style: none; }
+.module-material-summary::-webkit-details-marker { display: none; }
+.module-material-summary-copy, .module-material-summary-meta { display: flex; align-items: center; gap: 10px; }
+.module-material-summary-copy { align-items: flex-start; flex-direction: column; gap: 3px; }
+.module-material-summary-copy strong { color: var(--text); font-size: 14px; }
+.module-material-summary-copy small, .module-material-summary-meta { color: var(--muted); font-size: 12px; }
+.module-material-summary-meta { white-space: nowrap; }
+.module-material-chevron { display: inline-block; font-size: 18px; transition: transform var(--speed) var(--ease); }
+.module-material-group[open] .module-material-chevron { transform: rotate(180deg); }
+.module-material-files { margin: 0; padding: 0 12px 12px; }
+.module-material-files .note-file-card { background: var(--surface); }
+.selected-file-editor { display: grid; gap: 9px; padding: 12px; background: var(--surface-muted); border: 1px solid var(--border); border-radius: var(--radius-md); }
+.selected-file-editor-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.selected-file-source { overflow: hidden; color: var(--muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.selected-file-editor-heading button { flex: 0 0 auto; color: var(--accent); background: transparent; border: 0; font: inherit; font-size: 12px; font-weight: 650; cursor: pointer; }
+.material-title-field { display: grid; gap: 6px; color: var(--text); font-size: 12px; font-weight: 650; }
+.material-title-field input { width: 100%; min-height: 42px; padding: 9px 11px; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); font: inherit; }
+.material-title-field input:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+@media (max-width: 620px) { .module-material-summary { padding: 12px; } .module-material-files { padding: 0 8px 8px; } }
